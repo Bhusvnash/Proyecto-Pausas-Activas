@@ -19,22 +19,79 @@ public static class LectorConfiguracion
 
         try
         {
-            using var stream = File.OpenRead(ruta);
-            using var documento = JsonDocument.Parse(stream, new JsonDocumentOptions
+            var json = File.ReadAllText(ruta);
+            return LeerDesdeJson(json, "config.json");
+        }
+        catch (IOException ex)
+        {
+            return Fallo($"No se pudo leer config.json: {ex.Message}");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Fallo($"Sin permisos para leer config.json: {ex.Message}");
+        }
+    }
+
+    public static ResultadoConfiguracion LeerDesdeJson(string json, string origen = "config.json")
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return Fallo($"{origen} está vacío.");
+        }
+
+        try
+        {
+            using var documento = JsonDocument.Parse(json, new JsonDocumentOptions
             {
                 CommentHandling = JsonCommentHandling.Skip,
                 AllowTrailingCommas = true
             });
+
             var raiz = documento.RootElement;
             if (raiz.ValueKind != JsonValueKind.Object)
-                return Fallo("config.json debe ser un objeto.");
+                return Fallo($"{origen} debe ser un objeto.");
 
             if (!raiz.TryGetProperty("horasPausa", out var horas))
                 return Fallo("Falta la propiedad horasPausa.");
             if (!raiz.TryGetProperty("diasLaborables", out var dias))
                 return Fallo("Falta la propiedad diasLaborables.");
 
-            var configuracion = new ConfiguracionApp(LeerHoras(horas), LeerDias(dias));
+            var duracionSegundos = LeerEnteroOpcional(
+                raiz,
+                "duracionSegundos",
+                ConstantesPausa.DuracionSegundos,
+                ConstantesPausa.MinDuracionSegundos,
+                ConstantesPausa.MaxDuracionSegundos);
+
+            var posponerMinutos = LeerEnteroOpcional(
+                raiz,
+                "posponerMinutos",
+                ConstantesPausa.PosponerMinutos,
+                ConstantesPausa.MinPosponerMinutos,
+                ConstantesPausa.MaxPosponerMinutos);
+
+            var maxPosposiciones = LeerEnteroOpcional(
+                raiz,
+                "maxPosposiciones",
+                ConstantesPausa.MaxPosposiciones,
+                ConstantesPausa.MinMaxPosposiciones,
+                ConstantesPausa.MaxMaxPosposiciones);
+
+            var version = LeerEnteroOpcional(
+                raiz,
+                "version",
+                0,
+                0,
+                int.MaxValue);
+
+            var configuracion = new ConfiguracionApp(
+                LeerHoras(horas),
+                LeerDias(dias),
+                duracionSegundos,
+                posponerMinutos,
+                maxPosposiciones,
+                version);
+
             return new ResultadoConfiguracion(configuracion, null);
         }
         catch (FormatoConfigException ex)
@@ -43,16 +100,31 @@ public static class LectorConfiguracion
         }
         catch (JsonException ex)
         {
-            return Fallo($"config.json no es JSON válido: {ex.Message}");
-        }
-        catch (IOException ex)
-        {
-            return Fallo($"No se pudo leer config.json: {ex.Message}");
+            return Fallo($"{origen} no es JSON válido: {ex.Message}");
         }
     }
 
     private static ResultadoConfiguracion Fallo(string causa) =>
         new(ConstantesPausa.PorDefecto, causa + " Se usarán los valores por defecto.");
+
+    private static int LeerEnteroOpcional(
+        JsonElement raiz,
+        string propiedad,
+        int valorPorDefecto,
+        int minimo,
+        int maximo)
+    {
+        if (!raiz.TryGetProperty(propiedad, out var elemento) || elemento.ValueKind == JsonValueKind.Null)
+            return valorPorDefecto;
+
+        if (elemento.ValueKind != JsonValueKind.Number || !elemento.TryGetInt32(out var valor))
+            throw new FormatoConfigException($"{propiedad} debe ser un número entero.");
+
+        if (valor < minimo || valor > maximo)
+            throw new FormatoConfigException($"{propiedad} debe estar entre {minimo} y {maximo}.");
+
+        return valor;
+    }
 
     private static List<TimeOnly> LeerHoras(JsonElement elemento)
     {

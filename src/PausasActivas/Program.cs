@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using PausasActivas.Nucleo;
 
 namespace PausasActivas;
@@ -13,15 +14,45 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
 
-        var ruta = Path.Combine(AppContext.BaseDirectory, "config.json");
-        var resultado = LectorConfiguracion.Leer(ruta);
-        if (resultado.Advertencia is not null)
+        var rutaConfigLocal = Path.Combine(AppContext.BaseDirectory, "config.json");
+        var rutaApiConfig = Path.Combine(AppContext.BaseDirectory, "api.json");
+
+        var apiConfig = ConfiguracionApi.Leer(rutaApiConfig);
+        var clienteApi = new ClienteConfiguracionApi(apiConfig);
+        var (configInicial, advertencia) = clienteApi.CargarInicialAsync(rutaConfigLocal).GetAwaiter().GetResult();
+
+        if (advertencia is not null)
         {
             MessageBox.Show(
-                resultado.Advertencia,
+                advertencia,
                 "Pausas Activas",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
+        }
+
+        ServidorNotificaciones? servidor = null;
+        if (apiConfig.EstaHabilitada)
+        {
+            try
+            {
+                servidor = new ServidorNotificaciones(
+                    apiConfig.PuertoEscuchaLocal,
+                    apiConfig.ApiKey,
+                    () => clienteApi.SincronizarAsync(),
+                    apiConfig.EscucharEnTodasLasInterfaces);
+                servidor.Iniciar();
+
+                var urlNotificacion = apiConfig.ResolverUrlNotificacion(servidor.PuertoActual);
+                _ = clienteApi.RegistrarClienteAsync(urlNotificacion);
+            }
+            catch (SocketException ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"No se pudo iniciar receptor HTTP local: {ex.Message}");
+                servidor?.Dispose();
+                servidor = null;
+            }
+
+            clienteApi.IniciarRespaldoPeriodico();
         }
 
         try
@@ -37,6 +68,10 @@ internal static class Program
                 MessageBoxIcon.Warning);
         }
 
-        Application.Run(new AplicacionBandeja(resultado.Configuracion, AlmacenEstado.Cargar()));
+        Application.Run(new AplicacionBandeja(
+            configInicial,
+            AlmacenEstado.Cargar(),
+            clienteApi: apiConfig.EstaHabilitada ? clienteApi : null,
+            servidorNotificaciones: servidor));
     }
 }

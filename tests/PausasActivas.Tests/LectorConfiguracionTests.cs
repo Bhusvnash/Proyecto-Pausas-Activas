@@ -202,6 +202,47 @@ public class LectorConfiguracionTests : IDisposable
         Assert.Equal([DayOfWeek.Monday, DayOfWeek.Tuesday], resultado.Configuracion.DiasLaborables);
     }
 
+    [Fact]
+    public void Lee_lapsos_y_version_desde_json_de_api()
+    {
+        var json = """
+            {
+              "version": 7,
+              "horasPausa": ["09:00", "15:00"],
+              "diasLaborables": ["Monday", "Friday"],
+              "duracionSegundos": 45,
+              "posponerMinutos": 5,
+              "maxPosposiciones": 3
+            }
+            """;
+
+        var resultado = LectorConfiguracion.LeerDesdeJson(json, "API PHP");
+
+        Assert.Null(resultado.Advertencia);
+        Assert.Equal(7, resultado.Configuracion.Version);
+        Assert.Equal(45, resultado.Configuracion.DuracionSegundos);
+        Assert.Equal(5, resultado.Configuracion.PosponerMinutos);
+        Assert.Equal(3, resultado.Configuracion.MaxPosposiciones);
+    }
+
+    [Fact]
+    public void Duracion_fuera_de_rango_advierte_y_usa_por_defecto()
+    {
+        var json = """
+            {
+              "horasPausa": ["09:00"],
+              "diasLaborables": ["Monday"],
+              "duracionSegundos": 2
+            }
+            """;
+
+        var resultado = LectorConfiguracion.LeerDesdeJson(json, "API PHP");
+
+        Assert.NotNull(resultado.Advertencia);
+        Assert.Contains("duracionSegundos", resultado.Advertencia, StringComparison.Ordinal);
+        Assert.Equal(ConstantesPausa.PorDefecto, resultado.Configuracion);
+    }
+
     private string Escribir(string contenido)
     {
         var ruta = Path.Combine(_directorio, "config.json");

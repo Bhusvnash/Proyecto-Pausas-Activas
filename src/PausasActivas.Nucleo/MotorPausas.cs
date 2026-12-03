@@ -32,7 +32,8 @@ public sealed class MotorPausas
         bool sesionActiva,
         bool diaLaborable,
         IReadOnlyList<TimeOnly> horas,
-        int indiceNuevo)
+        int indiceNuevo,
+        int maxPosposiciones = ConstantesPausa.MaxPosposiciones)
     {
         var hoy = DateOnly.FromDateTime(ahora);
         if (_dia != hoy)
@@ -62,7 +63,7 @@ public sealed class MotorPausas
                 return new DecisionPausa(
                     reemplazo ? TipoDecision.Reemplazar : TipoDecision.MostrarNueva,
                     indiceNuevo,
-                    ConstantesPausa.MaxPosposiciones,
+                    Math.Max(0, maxPosposiciones),
                     ConsumirIndice: true);
             }
         }
@@ -82,7 +83,7 @@ public sealed class MotorPausas
                 return new DecisionPausa(
                     TipoDecision.Reabrir,
                     _indiceEnCurso,
-                    ConstantesPausa.MaxPosposiciones - _posposicionesUsadas,
+                    Math.Max(0, maxPosposiciones - _posposicionesUsadas),
                     ConsumirIndice: false);
             }
         }
@@ -90,15 +91,18 @@ public sealed class MotorPausas
         return DecisionPausa.Ninguna;
     }
 
-    public bool Posponer(DateTime ahora)
+    public bool Posponer(
+        DateTime ahora,
+        int posponerMinutos = ConstantesPausa.PosponerMinutos,
+        int maxPosposiciones = ConstantesPausa.MaxPosposiciones)
     {
-        if (!_ventanaAbierta || _posposicionesUsadas >= ConstantesPausa.MaxPosposiciones)
+        if (!_ventanaAbierta || _posposicionesUsadas >= maxPosposiciones)
             return false;
 
         _posposicionesUsadas++;
         _ventanaAbierta = false;
         _esperandoReapertura = true;
-        _reaperturaEn = ahora.AddMinutes(ConstantesPausa.PosponerMinutos);
+        _reaperturaEn = ahora.AddMinutes(Math.Max(1, posponerMinutos));
         return true;
     }
 

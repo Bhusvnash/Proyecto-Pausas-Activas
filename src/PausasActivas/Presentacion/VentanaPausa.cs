@@ -33,10 +33,10 @@ internal sealed class VentanaPausa : Form, IPresentadorPausa
     public event EventHandler? SaltarSolicitado;
     public event EventHandler? TermineSolicitado;
 
-    public void Mostrar(Image imagen, int posposicionesRestantes)
+    public void Mostrar(Image imagen, int posposicionesRestantes, int duracionSegundos = ConstantesPausa.DuracionSegundos)
     {
         _imagen.Image = imagen;
-        _segundosRestantes = ConstantesPausa.DuracionSegundos;
+        _segundosRestantes = Math.Max(1, duracionSegundos);
         _contando = true;
         _contador.Text = Formatear(_segundosRestantes);
         _posponer.Visible = true;

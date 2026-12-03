@@ -192,4 +192,28 @@ public class MotorPausasTests
         Assert.Equal(TipoDecision.MostrarNueva, decision.Tipo);
         Assert.Equal(2, decision.IndiceImagen);
     }
+
+    [Fact]
+    public void Respeta_lapsos_dinamicos_y_recarga_de_horarios_en_caliente()
+    {
+        var ahora = new DateTime(2026, 11, 17, 10, 0, 0);
+        var d1 = _motor.Tick(ahora, true, true, [new TimeOnly(10, 0)], 1, maxPosposiciones: 3);
+        Assert.Equal(TipoDecision.MostrarNueva, d1.Tipo);
+        Assert.Equal(3, d1.PosposicionesRestantes);
+
+        // Posponer con 2 minutos configurables en lugar de 10
+        Assert.True(_motor.Posponer(ahora, posponerMinutos: 2, maxPosposiciones: 3));
+        Assert.Equal(TipoDecision.Ninguna, _motor.Tick(ahora.AddMinutes(1), true, true, [new TimeOnly(10, 0)], 9).Tipo);
+
+        var reapertura = _motor.Tick(ahora.AddMinutes(2), true, true, [new TimeOnly(10, 0)], 9, maxPosposiciones: 3);
+        Assert.Equal(TipoDecision.Reabrir, reapertura.Tipo);
+        Assert.Equal(2, reapertura.PosposicionesRestantes);
+        _motor.Terminar();
+
+        // Recarga en caliente agrega una nueva hora 10:15 el mismo día
+        IReadOnlyList<TimeOnly> nuevoHorario = [new TimeOnly(10, 0), new TimeOnly(10, 15)];
+        var nueva = _motor.Tick(new DateTime(2026, 11, 17, 10, 15, 5), true, true, nuevoHorario, 2, maxPosposiciones: 3);
+        Assert.Equal(TipoDecision.MostrarNueva, nueva.Tipo);
+        Assert.Equal(2, nueva.IndiceImagen);
+    }
 }

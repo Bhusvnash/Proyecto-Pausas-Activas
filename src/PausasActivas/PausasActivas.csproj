@@ -24,6 +24,9 @@
     <None Update="config*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="api.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <EmbeddedResource Include="Recursos\Imagenes\*.png" />
     <EmbeddedResource Include="Recursos\Imagenes\*.jpg" />
     <EmbeddedResource Include="Recursos\Imagenes\*.jpeg" />

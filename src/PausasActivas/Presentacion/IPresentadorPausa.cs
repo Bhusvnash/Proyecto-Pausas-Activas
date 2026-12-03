@@ -1,3 +1,5 @@
+using PausasActivas.Nucleo;
+
 namespace PausasActivas.Presentacion;
 
 internal interface IPresentadorPausa
@@ -6,6 +8,6 @@ internal interface IPresentadorPausa
     event EventHandler? SaltarSolicitado;
     event EventHandler? TermineSolicitado;
 
-    void Mostrar(Image imagen, int posposicionesRestantes);
+    void Mostrar(Image imagen, int posposicionesRestantes, int duracionSegundos = ConstantesPausa.DuracionSegundos);
     void Cerrar();
 }
