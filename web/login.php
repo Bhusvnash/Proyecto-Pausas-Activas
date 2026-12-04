@@ -20,10 +20,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
     if (!Auth::validarCsrf($csrf)) {
         $error = 'La página estuvo abierta demasiado tiempo. Recárgala e inténtalo de nuevo.';
-    } elseif (Auth::verificarCredenciales($usuario, $clave, $configApp)) {
+    } elseif (($cuenta = Auth::verificarUsuario($usuario, $clave, $configApp)) !== null) {
         session_regenerate_id(true);
         $_SESSION['pausas_admin_autenticado'] = true;
-        $_SESSION['pausas_admin_usuario'] = $usuario;
+        $_SESSION['pausas_admin_usuario'] = $cuenta['usuario'];
+        $_SESSION['pausas_admin_rol'] = $cuenta['rol'];
         header('Location: index.php');
         exit;
     } else {

@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using PausasActivas.Nucleo;
 
 namespace PausasActivas;
@@ -5,13 +6,17 @@ namespace PausasActivas;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         using var instancia = InstanciaUnica.IntentarAdquirir();
         if (instancia is null)
             return;
 
         ApplicationConfiguration.Initialize();
+
+        var iniciarSoloEnBandeja = args.Any(a =>
+            string.Equals(a, "--bandeja", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(a, "--silencioso", StringComparison.OrdinalIgnoreCase));
 
         var rutaConfigLocal = Path.Combine(AppContext.BaseDirectory, "config.json");
         var rutaApiConfig = Path.Combine(AppContext.BaseDirectory, "api.json");
@@ -42,9 +47,57 @@ internal static class Program
                 MessageBoxIcon.Warning);
         }
 
-        Application.Run(new AplicacionBandeja(
+        AplicacionBandeja? bandeja = null;
+        ServidorNotificaciones? servidor = null;
+
+        try
+        {
+            servidor = new ServidorNotificaciones(
+                apiConfig.PuertoEscuchaLocal,
+                apiConfig.ApiKey,
+                () => clienteApi.SincronizarAsync(),
+                apiConfig.EscucharEnTodasLasInterfaces,
+                obtenerEstado: () => new
+                {
+                    ok = true,
+                    nombreEquipo = Environment.MachineName,
+                    version = bandeja?.ConfiguracionActual.Version ?? configInicial.Version,
+                    duracionSegundos = bandeja?.ConfiguracionActual.DuracionSegundos ?? configInicial.DuracionSegundos,
+                    sesionDesbloqueada = DetectorSesion.EstaDesbloqueada(),
+                    puerto = servidor?.PuertoActual ?? apiConfig.PuertoEscuchaLocal
+                },
+                alLanzarAlerta: cuerpoJson => bandeja is not null
+                    ? bandeja.LanzarAlertaPruebaAsync(cuerpoJson)
+                    : Task.FromResult((false, "La aplicación aún está iniciando.")));
+
+            servidor.Iniciar();
+
+            if (apiConfig.EstaHabilitada)
+            {
+                var urlNotificacion = apiConfig.ResolverUrlNotificacion(servidor.PuertoActual);
+                _ = clienteApi.RegistrarClienteAsync(urlNotificacion);
+                clienteApi.IniciarRespaldoPeriodico(urlNotificacion);
+            }
+        }
+        catch (SocketException ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"No se pudo iniciar receptor HTTP local: {ex.Message}");
+            servidor?.Dispose();
+            servidor = null;
+            if (apiConfig.EstaHabilitada)
+            {
+                clienteApi.IniciarRespaldoPeriodico();
+            }
+        }
+
+        bandeja = new AplicacionBandeja(
             configInicial,
             AlmacenEstado.Cargar(),
-            clienteApi: apiConfig.EstaHabilitada ? clienteApi : null));
+            clienteApi: clienteApi,
+            servidorNotificaciones: servidor,
+            rutaApiConfig: rutaApiConfig,
+            mostrarVentanaAlIniciar: !iniciarSoloEnBandeja);
+
+        Application.Run(bandeja);
     }
 }

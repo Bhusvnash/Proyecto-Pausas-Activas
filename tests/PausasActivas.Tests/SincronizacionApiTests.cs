@@ -146,6 +146,56 @@ public class SincronizacionApiTests : IDisposable
         Assert.True(await tcsNotificado.Task);
     }
 
+    [Fact]
+    public async Task ServidorNotificaciones_expone_estado_y_lanzar_alerta()
+    {
+        var alertaLanzada = false;
+        using var servidor = new ServidorNotificaciones(
+            puerto: 0,
+            apiKey: "token-prueba",
+            alNotificar: () => Task.CompletedTask,
+            obtenerEstado: () => new
+            {
+                ok = true,
+                nombreEquipo = "PC-PRUEBA",
+                version = 5,
+                duracionSegundos = 20,
+                sesionDesbloqueada = true
+            },
+            alLanzarAlerta: _ =>
+            {
+                alertaLanzada = true;
+                return Task.FromResult((true, "Alerta SST lanzada (20 s)."));
+            });
+
+        servidor.Iniciar();
+        var baseUrl = $"http://127.0.0.1:{servidor.PuertoActual}";
+        using var http = new HttpClient();
+
+        // 1. Estado sin key -> 401
+        using var resp401 = await http.GetAsync($"{baseUrl}/api/estado");
+        Assert.Equal(HttpStatusCode.Unauthorized, resp401.StatusCode);
+
+        // 2. Estado con key -> 200 y JSON esperado
+        using var reqEstado = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/api/estado");
+        reqEstado.Headers.Add("X-Api-Key", "token-prueba");
+        using var respEstado = await http.SendAsync(reqEstado);
+        Assert.Equal(HttpStatusCode.OK, respEstado.StatusCode);
+        var jsonEstado = await respEstado.Content.ReadAsStringAsync();
+        Assert.Contains("PC-PRUEBA", jsonEstado, StringComparison.Ordinal);
+        Assert.Contains("\"version\":5", jsonEstado, StringComparison.Ordinal);
+
+        // 3. Lanzar alerta con key -> 200
+        using var reqAlerta = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/api/lanzar-alerta")
+        {
+            Content = new StringContent("{}", Encoding.UTF8, "application/json")
+        };
+        reqAlerta.Headers.Add("X-Api-Key", "token-prueba");
+        using var respAlerta = await http.SendAsync(reqAlerta);
+        Assert.Equal(HttpStatusCode.OK, respAlerta.StatusCode);
+        Assert.True(alertaLanzada);
+    }
+
     private sealed class FakeHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

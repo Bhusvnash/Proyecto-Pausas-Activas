@@ -9,6 +9,8 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'Noti
 
 Auth::requerirWeb();
 
+$esAdmin = Auth::esAdmin();
+$rolActual = Auth::rolActual();
 $repo = new RepositorioConfig($configApp['storage_dir']);
 $notificador = new NotificadorClientes($configApp['api_key'], (int) ($configApp['timeout_notificacion_seg'] ?? 2));
 
@@ -41,36 +43,57 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (!$resultado['ok']) {
                 $errores = $resultado['errores'];
             } else {
-                $mensajeExito = 'Listo. El horario quedó guardado. Las computadoras lo tomarán al encenderse o en la próxima pausa.';
+                $clientes = $repo->obtenerClientes();
+                if ($clientes !== []) {
+                    $reporteNotificacion = $notificador->notificarTodos($clientes, $resultado['config']);
+                    $repo->actualizarEstadoClientes($reporteNotificacion);
+                    $okCount = count(array_filter($reporteNotificacion, static fn (array $r): bool => $r['ok']));
+                    $total = count($reporteNotificacion);
+                    $mensajeExito = "Listo. El horario quedó guardado y se notificó a $okCount de $total computadora(s).";
+                } else {
+                    $mensajeExito = 'Listo. El horario quedó guardado. Las computadoras lo tomarán al encenderse o al vincularse.';
+                }
             }
         } elseif ($accion === 'agregar_cliente') {
-            $nombre = (string) ($_POST['nombreEquipo'] ?? '');
-            $url = (string) ($_POST['urlNotificacion'] ?? '');
-            $res = $repo->registrarCliente($nombre, $url);
-            if (!$res['ok']) {
-                $errores[] = (string) ($res['error'] ?? 'No se pudo agregar la computadora.');
+            if (!$esAdmin) {
+                $errores[] = 'No tienes permisos para administrar computadoras.';
             } else {
-                $mensajeExito = 'La computadora quedó en la lista.';
+                $nombre = (string) ($_POST['nombreEquipo'] ?? '');
+                $url = (string) ($_POST['urlNotificacion'] ?? '');
+                $res = $repo->registrarCliente($nombre, $url);
+                if (!$res['ok']) {
+                    $errores[] = (string) ($res['error'] ?? 'No se pudo agregar la computadora.');
+                } else {
+                    $mensajeExito = 'La computadora quedó en la lista.';
+                }
             }
         } elseif ($accion === 'eliminar_cliente') {
-            $id = (string) ($_POST['clienteId'] ?? '');
-            if ($id !== '') {
-                $repo->eliminarCliente($id);
-                $mensajeExito = 'Quitamos esa computadora de la lista. Si alguien vuelve a abrir el programa, puede aparecer de nuevo.';
+            if (!$esAdmin) {
+                $errores[] = 'No tienes permisos para administrar computadoras.';
+            } else {
+                $id = (string) ($_POST['clienteId'] ?? '');
+                if ($id !== '') {
+                    $repo->eliminarCliente($id);
+                    $mensajeExito = 'Quitamos esa computadora de la lista. Si alguien vuelve a abrir el programa, puede aparecer de nuevo.';
+                }
             }
         } elseif ($accion === 'probar_notificaciones') {
-            $clientes = $repo->obtenerClientes();
-            $configActual = $repo->obtenerConfig();
-            $reporteNotificacion = $notificador->notificarTodos($clientes, $configActual);
-            if ($reporteNotificacion !== []) {
-                $repo->actualizarEstadoClientes($reporteNotificacion);
-                $okCount = count(array_filter($reporteNotificacion, static fn (array $r): bool => $r['ok']));
-                $total = count($reporteNotificacion);
-                $mensajeExito = $okCount === $total
-                    ? "Comprobación lista: las $total computadoras recibieron el aviso."
-                    : "Comprobación lista: $okCount de $total computadoras recibieron el aviso. Las demás no tenían el programa abierto o estaban apagadas.";
+            if (!$esAdmin) {
+                $errores[] = 'No tienes permisos para comprobar computadoras.';
             } else {
-                $errores[] = 'Todavía no hay computadoras en la lista para comprobar.';
+                $clientes = $repo->obtenerClientes();
+                $configActual = $repo->obtenerConfig();
+                $reporteNotificacion = $notificador->notificarTodos($clientes, $configActual);
+                if ($reporteNotificacion !== []) {
+                    $repo->actualizarEstadoClientes($reporteNotificacion);
+                    $okCount = count(array_filter($reporteNotificacion, static fn (array $r): bool => $r['ok']));
+                    $total = count($reporteNotificacion);
+                    $mensajeExito = $okCount === $total
+                        ? "Comprobación lista: las $total computadoras recibieron el aviso."
+                        : "Comprobación lista: $okCount de $total computadoras recibieron el aviso. Las demás no tenían el programa abierto o estaban apagadas.";
+                } else {
+                    $errores[] = 'Todavía no hay computadoras en la lista para comprobar.';
+                }
             }
         }
     }
@@ -175,6 +198,20 @@ foreach ($clientes as $c) {
         $computadorasFail++;
     }
 }
+
+$rutaExeDescarga = __DIR__ . DIRECTORY_SEPARATOR . 'descargas' . DIRECTORY_SEPARATOR . 'PausasActivas.exe';
+$exeDisponible = is_file($rutaExeDescarga) && is_readable($rutaExeDescarga);
+$exeTamanoMb = $exeDisponible ? round(filesize($rutaExeDescarga) / (1024 * 1024), 1) : 0;
+$exeFecha = $exeDisponible ? date('d/m/Y H:i', (int) filemtime($rutaExeDescarga)) : '';
+$schemeActual = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$urlServidorDefecto = $schemeActual . '://' . ($_SERVER['HTTP_HOST'] ?? '127.0.0.1:8080');
+
+$vistasValidas = $esAdmin ? ['horarios', 'computadores', 'descargar'] : ['horarios'];
+$vistaSolicitada = (string) ($_POST['vista'] ?? $_GET['vista'] ?? '');
+if ($esAdmin && $vistaSolicitada === '' && in_array((string) ($_POST['accion'] ?? ''), ['agregar_cliente', 'eliminar_cliente', 'probar_notificaciones'], true)) {
+    $vistaSolicitada = 'computadores';
+}
+$vistaActiva = in_array($vistaSolicitada, $vistasValidas, true) ? $vistaSolicitada : 'horarios';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -197,15 +234,43 @@ foreach ($clientes as $c) {
                 <p class="status-line">
                     <span class="status-mark" aria-hidden="true">●</span>
                     Horario vigente <?= htmlspecialchars(tiempoRelativo((string) $configActual['actualizadoEn']), ENT_QUOTES, 'UTF-8') ?>
-                    · <?= count($clientes) === 1 ? '1 computadora' : count($clientes) . ' computadoras' ?>
+                    <?php if ($esAdmin): ?>
+                        · <?= count($clientes) === 1 ? '1 computadora' : count($clientes) . ' computadoras' ?>
+                    <?php endif; ?>
                 </p>
                 <p class="session-line">
-                    Sesión de <?= htmlspecialchars($usuarioActual, ENT_QUOTES, 'UTF-8') ?>
+                    Sesión de <?= htmlspecialchars($usuarioActual, ENT_QUOTES, 'UTF-8') ?> (<?= $esAdmin ? 'Administrador' : 'Usuario' ?>)
                     · <a href="logout.php">Cerrar sesión</a>
                 </p>
             </div>
         </div>
     </header>
+
+    <?php if ($esAdmin): ?>
+        <nav class="navbar" aria-label="Secciones del panel">
+            <div class="container navbar-inner">
+                <a href="index.php?vista=horarios"
+                   class="nav-link<?= $vistaActiva === 'horarios' ? ' is-active' : '' ?>"
+                   data-vista-tab="horarios"
+                   <?= $vistaActiva === 'horarios' ? 'aria-current="page"' : '' ?>>
+                    Horarios y pausas
+                </a>
+                <a href="index.php?vista=computadores"
+                   class="nav-link<?= $vistaActiva === 'computadores' ? ' is-active' : '' ?>"
+                   data-vista-tab="computadores"
+                   <?= $vistaActiva === 'computadores' ? 'aria-current="page"' : '' ?>>
+                    Computadores vinculados
+                    <span class="nav-count" id="nav-count-pcs"><?= count($clientes) ?></span>
+                </a>
+                <a href="index.php?vista=descargar"
+                   class="nav-link<?= $vistaActiva === 'descargar' ? ' is-active' : '' ?>"
+                   data-vista-tab="descargar"
+                   <?= $vistaActiva === 'descargar' ? 'aria-current="page"' : '' ?>>
+                    Descargar aplicativo (.exe)
+                </a>
+            </div>
+        </nav>
+    <?php endif; ?>
 
     <main id="contenido" class="container page">
         <?php if ($mensajeExito !== ''): ?>
@@ -246,14 +311,15 @@ foreach ($clientes as $c) {
             </section>
         <?php endif; ?>
 
-        <p class="aviso-jornada" id="resultado-vivo" aria-live="polite"></p>
-        <p class="aviso-pendiente" id="aviso-pendiente" hidden>
-            Estás editando. Estos cambios todavía no llegan a las computadoras.
-        </p>
+        <div class="vista-panel" data-vista-panel="horarios" <?= $vistaActiva === 'horarios' ? '' : 'hidden' ?>>
+            <p class="aviso-jornada" id="resultado-vivo" aria-live="polite"></p>
+            <p class="aviso-pendiente" id="aviso-pendiente" hidden>
+                Estás editando. Estos cambios todavía no llegan a las computadoras.
+            </p>
 
-        <div class="layout">
-            <form method="post" action="index.php" id="form-config" class="panel">
+            <form method="post" action="index.php?vista=horarios" id="form-config" class="panel">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="vista" value="horarios">
                 <input type="hidden" name="accion" value="guardar_config">
                 <input type="hidden" name="horas_json" id="horas-json-input" value="<?= htmlspecialchars(json_encode($configActual['horasPausa']), ENT_QUOTES, 'UTF-8') ?>">
 
@@ -364,57 +430,176 @@ foreach ($clientes as $c) {
                     <button type="submit" class="btn btn-primary" id="btn-guardar">Guardar y aplicar a las computadoras</button>
                 </div>
             </form>
+        </div>
 
-            <aside class="lado">
-                <section class="ficha" aria-labelledby="titulo-pcs">
-                    <div class="ficha-cabeza">
-                        <h2 id="titulo-pcs">Computadoras con el programa</h2>
-                        <form method="post" action="index.php">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                            <input type="hidden" name="accion" value="probar_notificaciones">
-                            <button type="submit" class="btn btn-quiet" <?= $clientes === [] ? 'disabled' : '' ?>>Comprobar si reciben el horario</button>
+        <?php if ($esAdmin): ?>
+            <div class="vista-panel vista-stack" data-vista-panel="computadores" <?= $vistaActiva === 'computadores' ? '' : 'hidden' ?>>
+                <section class="ficha ficha-pruebas" id="apartado-pruebas" aria-labelledby="titulo-pruebas">
+                    <div class="pruebas-cabeza">
+                        <div>
+                            <span class="etiqueta-pruebas">Solo para pruebas</span>
+                            <h2 id="titulo-pruebas">Computadores vinculados — Conexión y alerta SST</h2>
+                            <p class="lead">Comprueba en tiempo real si el programa está abierto y conectado en tu PC, y lanza la alerta de pausa activa al instante con la configuración actual.</p>
+                        </div>
+                        <div class="pruebas-acciones-globales">
+                            <button type="button" class="btn btn-quiet" id="btn-verificar-conexion">Verificar conexión</button>
+                            <button type="button" class="btn btn-quiet" id="btn-vincular-local">Vincular este PC (127.0.0.1:5055)</button>
+                        </div>
+                    </div>
+
+                    <div id="pruebas-feedback" class="notice notice-ok" hidden role="status">
+                        <span class="notice-mark" aria-hidden="true">✓</span>
+                        <p id="pruebas-feedback-texto"></p>
+                    </div>
+
+                    <div id="lista-pruebas-pc" class="pruebas-grid">
+                        <?php if ($clientes === []): ?>
+                            <p class="vacio" id="pruebas-vacio">
+                                No hay computadores vinculados todavía. Abre <code>PausasActivas.exe</code> en tu PC (se registra solo) o pulsa <strong>Vincular este PC (127.0.0.1:5055)</strong>.
+                            </p>
+                        <?php else: ?>
+                            <?php foreach ($clientes as $cliente): ?>
+                                <?php $cid = (string) ($cliente['id'] ?? ''); ?>
+                                <article class="pc-prueba" data-cliente-id="<?= htmlspecialchars($cid, ENT_QUOTES, 'UTF-8') ?>">
+                                    <div class="pc-prueba-info">
+                                        <div class="pc-prueba-titulo">
+                                            <strong><?= htmlspecialchars((string) $cliente['nombreEquipo'], ENT_QUOTES, 'UTF-8') ?></strong>
+                                            <span class="pill-conexion is-checking" data-estado-pill>Verificando conexión…</span>
+                                        </div>
+                                    </div>
+                                    <div class="pc-prueba-acciones">
+                                        <button type="button" class="btn btn-primary btn-lanzar-alerta" data-id="<?= htmlspecialchars($cid, ENT_QUOTES, 'UTF-8') ?>">
+                                            Lanzar alerta SST
+                                        </button>
+                                        <button type="button" class="btn btn-quiet btn-sync-uno" data-id="<?= htmlspecialchars($cid, ENT_QUOTES, 'UTF-8') ?>">
+                                            Sincronizar horario
+                                        </button>
+                                    </div>
+                                </article>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+
+                <details class="pruebas-manual">
+                    <summary>Vincular otro PC manualmente (IP / puerto de red local)</summary>
+                    <form id="form-vincular-manual" class="pruebas-manual-form">
+                        <input type="text" id="manual-nombre" placeholder="Nombre del equipo (ej. PC-Pruebas)" value="PC-Pruebas" required>
+                        <input type="url" id="manual-url" placeholder="http://127.0.0.1:5055/api/notificar" value="http://127.0.0.1:5055/api/notificar" required>
+                        <button type="submit" class="btn btn-quiet">Vincular</button>
+                    </form>
+                </details>
+            </section>
+
+            <section class="ficha" aria-labelledby="titulo-pcs">
+                <div class="ficha-cabeza">
+                    <h2 id="titulo-pcs">Historial de computadoras registradas</h2>
+                    <form method="post" action="index.php?vista=computadores">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="vista" value="computadores">
+                        <input type="hidden" name="accion" value="probar_notificaciones">
+                        <button type="submit" class="btn btn-quiet" <?= $clientes === [] ? 'disabled' : '' ?>>Comprobar si reciben el horario</button>
+                    </form>
+                </div>
+                <p class="lead">
+                    <?php if ($clientes === []): ?>
+                        Todavía no hay ninguna.
+                    <?php elseif ($computadorasFail > 0): ?>
+                        <?= $computadorasOk ?> recibieron el horario la última vez; <?= $computadorasFail ?> no respondieron.
+                    <?php else: ?>
+                        <?= count($clientes) === 1 ? 'Hay 1 computadora en la lista.' : 'Hay ' . count($clientes) . ' computadoras en la lista.' ?>
+                    <?php endif; ?>
+                </p>
+
+                <?php if ($clientes === []): ?>
+                    <p class="vacio">Cuando alguien abra el programa de pausas en su PC, esa computadora aparecerá aquí sola.</p>
+                <?php else: ?>
+                    <ul class="lista-pc">
+                        <?php foreach ($clientes as $cliente): ?>
+                            <?php $estado = estadoComputadora($cliente); ?>
+                            <li class="pc pc-<?= htmlspecialchars($estado['clase'], ENT_QUOTES, 'UTF-8') ?>">
+                                <div>
+                                    <strong><?= htmlspecialchars((string) $cliente['nombreEquipo'], ENT_QUOTES, 'UTF-8') ?></strong>
+                                    <p class="pc-estado">
+                                        <span aria-hidden="true"><?= htmlspecialchars($estado['marca'], ENT_QUOTES, 'UTF-8') ?></span>
+                                        <?= htmlspecialchars($estado['texto'], ENT_QUOTES, 'UTF-8') ?>
+                                    </p>
+                                    <?php if (!empty($cliente['ultimoContacto'])): ?>
+                                        <p class="pc-meta">Vista <?= htmlspecialchars(tiempoRelativo((string) $cliente['ultimoContacto']), ENT_QUOTES, 'UTF-8') ?></p>
+                                    <?php endif; ?>
+                                </div>
+                                <form method="post" action="index.php?vista=computadores" class="form-quitar" data-nombre="<?= htmlspecialchars((string) $cliente['nombreEquipo'], ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="vista" value="computadores">
+                                    <input type="hidden" name="accion" value="eliminar_cliente">
+                                    <input type="hidden" name="clienteId" value="<?= htmlspecialchars((string) $cliente['id'], ENT_QUOTES, 'UTF-8') ?>">
+                                    <button type="submit" class="btn btn-text">Quitar de la lista</button>
+                                </form>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </section>
+        </div>
+
+        <div class="vista-panel" data-vista-panel="descargar" <?= $vistaActiva === 'descargar' ? '' : 'hidden' ?>>
+            <section class="ficha ficha-descarga" id="apartado-descarga" aria-labelledby="titulo-descarga">
+            <div class="pruebas-cabeza">
+                <div>
+                    <span class="etiqueta-pruebas">Instalación en Windows</span>
+                    <h2 id="titulo-descarga">Descargar aplicativo de escritorio (.exe)</h2>
+                    <p class="lead">
+                        Descarga el ejecutable autocontenido para Windows 10/11 (no requiere instalar .NET) o el paquete <strong>.zip</strong> ya configurado para conectarse a este servidor.
+                    </p>
+                </div>
+            </div>
+
+            <div class="apikey-box">
+                <div class="apikey-info">
+                    <strong>Clave de conexión (API Key)</strong>
+                    <span class="pc-prueba-detalle">Úsala en la ventana <em>Estado y conexión</em> del aplicativo si descargas solo el <code>.exe</code>.</span>
+                </div>
+                <div class="apikey-controles">
+                    <input type="password" id="campo-apikey" value="<?= htmlspecialchars((string) ($configApp['api_key'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" readonly aria-label="API Key del servidor">
+                    <button type="button" class="btn btn-quiet btn-sm" id="btn-toggle-apikey">Mostrar</button>
+                    <button type="button" class="btn btn-quiet btn-sm" id="btn-copiar-apikey">Copiar API Key</button>
+                </div>
+            </div>
+
+            <?php if (!$exeDisponible): ?>
+                <p class="vacio">
+                    El ejecutable todavía no está generado en <code>web/descargas/PausasActivas.exe</code>. Ejecuta <code>scripts/publicar_exe.ps1</code> en el servidor para compilarlo.
+                </p>
+            <?php else: ?>
+                <div class="descarga-grid">
+                    <div class="descarga-card">
+                        <strong>Paquete listo para otras computadoras (.zip)</strong>
+                        <p class="pc-prueba-detalle">
+                            Incluye <code>PausasActivas.exe</code>, <code>api.json</code> preconfigurado con la dirección de este servidor y la clave API, más el horario vigente (<code>config.json</code>).
+                        </p>
+                        <form method="get" action="descargar.php" class="descarga-zip-form">
+                            <input type="hidden" name="tipo" value="zip">
+                            <label class="campo">
+                                <span>Dirección del servidor que usarán los equipos</span>
+                                <input type="url" name="url" value="<?= htmlspecialchars($urlServidorDefecto, ENT_QUOTES, 'UTF-8') ?>" placeholder="http://192.168.1.10:8080" required>
+                            </label>
+                            <button type="submit" class="btn btn-primary">Descargar paquete listo (.zip)</button>
                         </form>
                     </div>
-                    <p class="lead">
-                        <?php if ($clientes === []): ?>
-                            Todavía no hay ninguna.
-                        <?php elseif ($computadorasFail > 0): ?>
-                            <?= $computadorasOk ?> recibieron el horario la última vez; <?= $computadorasFail ?> no respondieron.
-                        <?php else: ?>
-                            <?= count($clientes) === 1 ? 'Hay 1 computadora en la lista.' : 'Hay ' . count($clientes) . ' computadoras en la lista.' ?>
-                        <?php endif; ?>
-                    </p>
 
-                    <?php if ($clientes === []): ?>
-                        <p class="vacio">Cuando alguien abra el programa de pausas en su PC, esa computadora aparecerá aquí sola.</p>
-                    <?php else: ?>
-                        <ul class="lista-pc">
-                            <?php foreach ($clientes as $cliente): ?>
-                                <?php $estado = estadoComputadora($cliente); ?>
-                                <li class="pc pc-<?= htmlspecialchars($estado['clase'], ENT_QUOTES, 'UTF-8') ?>">
-                                    <div>
-                                        <strong><?= htmlspecialchars((string) $cliente['nombreEquipo'], ENT_QUOTES, 'UTF-8') ?></strong>
-                                        <p class="pc-estado">
-                                            <span aria-hidden="true"><?= htmlspecialchars($estado['marca'], ENT_QUOTES, 'UTF-8') ?></span>
-                                            <?= htmlspecialchars($estado['texto'], ENT_QUOTES, 'UTF-8') ?>
-                                        </p>
-                                        <?php if (!empty($cliente['ultimoContacto'])): ?>
-                                            <p class="pc-meta">Vista <?= htmlspecialchars(tiempoRelativo((string) $cliente['ultimoContacto']), ENT_QUOTES, 'UTF-8') ?></p>
-                                        <?php endif; ?>
-                                    </div>
-                                    <form method="post" action="index.php" class="form-quitar" data-nombre="<?= htmlspecialchars((string) $cliente['nombreEquipo'], ENT_QUOTES, 'UTF-8') ?>">
-                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                                        <input type="hidden" name="accion" value="eliminar_cliente">
-                                        <input type="hidden" name="clienteId" value="<?= htmlspecialchars((string) $cliente['id'], ENT_QUOTES, 'UTF-8') ?>">
-                                        <button type="submit" class="btn btn-text">Quitar de la lista</button>
-                                    </form>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
-                    <?php endif; ?>
-                </section>
-            </aside>
+                    <div class="descarga-card">
+                        <strong>Solo el ejecutable (.exe)</strong>
+                        <p class="pc-prueba-detalle">
+                            Archivo único <code>PausasActivas.exe</code> (<?= number_format($exeTamanoMb, 1) ?> MB · compilado el <?= htmlspecialchars($exeFecha, ENT_QUOTES, 'UTF-8') ?>). Si lo abres sin <code>api.json</code>, podrás escribir la URL del servidor desde la ventana de conexión.
+                        </p>
+                        <div class="descarga-acciones">
+                            <a href="descargar.php?tipo=exe" class="btn btn-quiet">Descargar PausasActivas.exe</a>
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
+            </section>
         </div>
+        <?php endif; ?>
     </main>
 
     <dialog id="dialogo-bloque" class="dialogo dialogo-bloque" aria-labelledby="dialogo-bloque-titulo">
@@ -471,6 +656,7 @@ foreach ($clientes as $c) {
     </dialog>
 
     <script>
+        window.__PAUSAS_CSRF__ = <?= json_encode($csrfToken, JSON_UNESCAPED_UNICODE) ?>;
         window.__PAUSAS_INICIAL__ = {
             horas: <?= json_encode($configActual['horasPausa'], JSON_UNESCAPED_UNICODE) ?>,
             duracion: <?= $duracionSeg ?>,

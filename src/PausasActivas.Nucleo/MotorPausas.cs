@@ -118,6 +118,22 @@ public sealed class MotorPausas
         _esperandoReapertura = false;
     }
 
+    public DecisionPausa DispararManual(
+        int indiceNuevo,
+        int maxPosposiciones = ConstantesPausa.MaxPosposiciones)
+    {
+        var reemplazo = _ventanaAbierta || _esperandoReapertura;
+        _esperandoReapertura = false;
+        _posposicionesUsadas = 0;
+        _indiceEnCurso = indiceNuevo;
+        _ventanaAbierta = true;
+        return new DecisionPausa(
+            reemplazo ? TipoDecision.Reemplazar : TipoDecision.MostrarNueva,
+            indiceNuevo,
+            Math.Max(0, maxPosposiciones),
+            ConsumirIndice: true);
+    }
+
     private static bool EnVentana(DateTime ahora, TimeOnly hora)
     {
         var actual = TimeOnly.FromDateTime(ahora);

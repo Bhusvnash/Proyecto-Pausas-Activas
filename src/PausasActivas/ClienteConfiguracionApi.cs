@@ -9,7 +9,7 @@ internal sealed record ResultadoSincronizacion(bool Exito, bool HuboCambios, str
 
 internal sealed class ClienteConfiguracionApi : IDisposable
 {
-    private readonly ConfiguracionApi _apiConfig;
+    private ConfiguracionApi _apiConfig;
     private readonly HttpClient _http;
     private readonly bool _propioHttp;
     private readonly string _rutaCache;
@@ -30,6 +30,13 @@ internal sealed class ClienteConfiguracionApi : IDisposable
         };
         _rutaCache = rutaCache ?? RutaCachePorDefecto;
         ConfiguracionActual = ConstantesPausa.PorDefecto;
+    }
+
+    public ConfiguracionApi ConfigApiActual => _apiConfig;
+
+    public void ActualizarConfigApi(ConfiguracionApi nuevaConfig)
+    {
+        _apiConfig = nuevaConfig;
     }
 
     public static string RutaCachePorDefecto =>
@@ -161,7 +168,7 @@ internal sealed class ClienteConfiguracionApi : IDisposable
         }
     }
 
-    public void IniciarRespaldoPeriodico()
+    public void IniciarRespaldoPeriodico(string? urlNotificacion = null)
     {
         if (!_apiConfig.EstaHabilitada || _disposed)
             return;
@@ -174,6 +181,10 @@ internal sealed class ClienteConfiguracionApi : IDisposable
                 if (_disposed) return;
                 try
                 {
+                    if (!string.IsNullOrWhiteSpace(urlNotificacion))
+                    {
+                        await RegistrarClienteAsync(urlNotificacion, CancellationToken.None).ConfigureAwait(false);
+                    }
                     await SincronizarAsync(CancellationToken.None).ConfigureAwait(false);
                 }
                 catch

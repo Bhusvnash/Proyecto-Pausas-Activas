@@ -488,6 +488,8 @@ $RECYCLE.BIN/
 
 # PHP Web runtime storage
 web/storage/*.json
+web/descargas/*.exe
+web/descargas/publish_tmp/
 
 # Compiled Windows service output (keep folder tracked)
 !/release/

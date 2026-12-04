@@ -216,4 +216,23 @@ public class MotorPausasTests
         Assert.Equal(TipoDecision.MostrarNueva, nueva.Tipo);
         Assert.Equal(2, nueva.IndiceImagen);
     }
+
+    [Fact]
+    public void DispararManual_abre_pausa_y_permite_posponer_y_terminar()
+    {
+        var primera = _motor.DispararManual(4, maxPosposiciones: 2);
+        Assert.Equal(TipoDecision.MostrarNueva, primera.Tipo);
+        Assert.Equal(4, primera.IndiceImagen);
+        Assert.Equal(2, primera.PosposicionesRestantes);
+        Assert.True(primera.ConsumirIndice);
+
+        var ahora = new DateTime(2026, 11, 17, 11, 23, 0);
+        Assert.True(_motor.Posponer(ahora, posponerMinutos: 1, maxPosposiciones: 2));
+
+        // Si se vuelve a lanzar manualmente mientras espera reapertura, reemplaza la anterior
+        var segunda = _motor.DispararManual(5, maxPosposiciones: 2);
+        Assert.Equal(TipoDecision.Reemplazar, segunda.Tipo);
+        Assert.Equal(5, segunda.IndiceImagen);
+        _motor.Terminar();
+    }
 }

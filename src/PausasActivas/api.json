@@ -2,7 +2,7 @@
   "urlBaseApi": "http://127.0.0.1:8080",
   "apiKey": "pausas-activas-dev-key-2026",
   "puertoEscuchaLocal": 5055,
-  "escucharEnTodasLasInterfaces": false,
+  "escucharEnTodasLasInterfaces": true,
   "urlNotificacionPublica": "",
   "intervaloRespaldoSegundos": 300,
   "timeoutSegundos": 5

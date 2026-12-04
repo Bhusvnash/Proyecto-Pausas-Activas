@@ -2,14 +2,17 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 
 namespace PausasActivas;
 
 internal sealed class ServidorNotificaciones : IDisposable
 {
     private readonly int _puertoSolicitado;
-    private readonly string _apiKey;
+    private volatile string _apiKey;
     private readonly Func<Task> _alNotificar;
+    private readonly Func<object>? _obtenerEstado;
+    private readonly Func<string?, Task<(bool Ok, string Mensaje)>>? _alLanzarAlerta;
     private readonly bool _escucharTodasInterfaces;
     private readonly CancellationTokenSource _cts = new();
     private TcpListener? _listener;
@@ -20,15 +23,21 @@ internal sealed class ServidorNotificaciones : IDisposable
         int puerto,
         string apiKey,
         Func<Task> alNotificar,
-        bool escucharTodasInterfaces = false)
+        bool escucharTodasInterfaces = false,
+        Func<object>? obtenerEstado = null,
+        Func<string?, Task<(bool Ok, string Mensaje)>>? alLanzarAlerta = null)
     {
         _puertoSolicitado = puerto;
         _apiKey = apiKey;
         _alNotificar = alNotificar;
         _escucharTodasInterfaces = escucharTodasInterfaces;
+        _obtenerEstado = obtenerEstado;
+        _alLanzarAlerta = alLanzarAlerta;
     }
 
     public int PuertoActual { get; private set; }
+
+    public void ActualizarApiKey(string nuevaApiKey) => _apiKey = nuevaApiKey ?? "";
 
     public void Iniciar()
     {
@@ -109,6 +118,59 @@ internal sealed class ServidorNotificaciones : IDisposable
                 }
             }
 
+            if (string.Equals(ruta, "/api/estado", StringComparison.OrdinalIgnoreCase))
+            {
+                if (metodo != "GET")
+                {
+                    await EscribirRespuestaAsync(stream, 405, "Method Not Allowed", """{"ok":false,"error":"Usa GET"}""").ConfigureAwait(false);
+                    return;
+                }
+
+                if (!ValidarApiKey(headers))
+                {
+                    await EscribirRespuestaAsync(stream, 401, "Unauthorized", """{"ok":false,"error":"API Key inválida"}""").ConfigureAwait(false);
+                    return;
+                }
+
+                var estado = _obtenerEstado?.Invoke() ?? new
+                {
+                    ok = true,
+                    nombreEquipo = Environment.MachineName,
+                    puerto = PuertoActual
+                };
+                var jsonEstado = JsonSerializer.Serialize(estado);
+                await EscribirRespuestaAsync(stream, 200, "OK", jsonEstado).ConfigureAwait(false);
+                return;
+            }
+
+            if (string.Equals(ruta, "/api/lanzar-alerta", StringComparison.OrdinalIgnoreCase))
+            {
+                if (metodo != "POST")
+                {
+                    await EscribirRespuestaAsync(stream, 405, "Method Not Allowed", """{"ok":false,"error":"Usa POST"}""").ConfigureAwait(false);
+                    return;
+                }
+
+                if (!ValidarApiKey(headers))
+                {
+                    await EscribirRespuestaAsync(stream, 401, "Unauthorized", """{"ok":false,"error":"API Key inválida"}""").ConfigureAwait(false);
+                    return;
+                }
+
+                var cuerpoJson = await LeerCuerpoAsync(reader, headers, ct).ConfigureAwait(false);
+
+                if (_alLanzarAlerta is null)
+                {
+                    await EscribirRespuestaAsync(stream, 501, "Not Implemented", """{"ok":false,"error":"Disparo manual no habilitado"}""").ConfigureAwait(false);
+                    return;
+                }
+
+                var (ok, mensaje) = await _alLanzarAlerta(cuerpoJson).ConfigureAwait(false);
+                var json = JsonSerializer.Serialize(new { ok, mensaje });
+                await EscribirRespuestaAsync(stream, ok ? 200 : 409, ok ? "OK" : "Conflict", json).ConfigureAwait(false);
+                return;
+            }
+
             if (!string.Equals(ruta, "/api/notificar", StringComparison.OrdinalIgnoreCase))
             {
                 await EscribirRespuestaAsync(stream, 404, "Not Found", """{"ok":false,"error":"Ruta no encontrada"}""").ConfigureAwait(false);
@@ -127,18 +189,7 @@ internal sealed class ServidorNotificaciones : IDisposable
                 return;
             }
 
-            // Drenar body si viene Content-Length pequeño para cierre limpio
-            if (headers.TryGetValue("Content-Length", out var clStr) && int.TryParse(clStr, out var cl) && cl > 0 && cl <= 65536)
-            {
-                var buffer = new char[cl];
-                var leidos = 0;
-                while (leidos < cl)
-                {
-                    var n = await reader.ReadAsync(buffer.AsMemory(leidos, cl - leidos), ct).ConfigureAwait(false);
-                    if (n == 0) break;
-                    leidos += n;
-                }
-            }
+            await LeerCuerpoAsync(reader, headers, ct).ConfigureAwait(false);
 
             await EscribirRespuestaAsync(stream, 202, "Accepted", """{"ok":true,"mensaje":"Actualización programada"}""").ConfigureAwait(false);
 
@@ -146,6 +197,7 @@ internal sealed class ServidorNotificaciones : IDisposable
             {
                 try
                 {
+                    await Task.Delay(50).ConfigureAwait(false);
                     await _alNotificar().ConfigureAwait(false);
                 }
                 catch (Exception ex)
@@ -154,6 +206,24 @@ internal sealed class ServidorNotificaciones : IDisposable
                 }
             });
         }
+    }
+
+    private static async Task<string?> LeerCuerpoAsync(StreamReader reader, Dictionary<string, string> headers, CancellationToken ct)
+    {
+        if (headers.TryGetValue("Content-Length", out var clStr) && int.TryParse(clStr, out var cl) && cl > 0 && cl <= 65536)
+        {
+            var buffer = new char[cl];
+            var leidos = 0;
+            while (leidos < cl)
+            {
+                var n = await reader.ReadAsync(buffer.AsMemory(leidos, cl - leidos), ct).ConfigureAwait(false);
+                if (n == 0) break;
+                leidos += n;
+            }
+            return new string(buffer, 0, leidos);
+        }
+
+        return null;
     }
 
     private bool ValidarApiKey(Dictionary<string, string> headers)

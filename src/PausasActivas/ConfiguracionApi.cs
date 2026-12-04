@@ -57,6 +57,26 @@ internal sealed record ConfiguracionApi(
         }
     }
 
+    public static string? ObtenerIpLan() =>
+        ObtenerIpLocalSaliente("8.8.8.8") ?? ObtenerIpLocalSaliente("192.168.1.1");
+
+    public void Guardar(string ruta)
+    {
+        var dto = new
+        {
+            urlBaseApi = UrlBaseApi,
+            apiKey = ApiKey,
+            puertoEscuchaLocal = PuertoEscuchaLocal,
+            escucharEnTodasLasInterfaces = EscucharEnTodasLasInterfaces,
+            urlNotificacionPublica = UrlNotificacionPublica,
+            intervaloRespaldoSegundos = IntervaloRespaldoSegundos,
+            timeoutSegundos = TimeoutSegundos
+        };
+
+        var json = JsonSerializer.Serialize(dto, new JsonSerializerOptions { WriteIndented = true });
+        File.WriteAllText(ruta, json);
+    }
+
     public static ConfiguracionApi Leer(string ruta)
     {
         if (!File.Exists(ruta))

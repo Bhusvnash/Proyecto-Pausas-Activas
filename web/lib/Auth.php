@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 final class Auth
 {
+    public const ROL_ADMIN = 'admin';
+    public const ROL_USUARIO = 'usuario';
+
     public static function iniciarSesion(): void
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -17,6 +20,23 @@ final class Auth
         return !empty($_SESSION['pausas_admin_autenticado']);
     }
 
+    public static function rolActual(): string
+    {
+        self::iniciarSesion();
+        $rol = (string) ($_SESSION['pausas_admin_rol'] ?? '');
+        if ($rol === self::ROL_ADMIN || $rol === self::ROL_USUARIO) {
+            return $rol;
+        }
+
+        // Compatibilidad con sesiones previas al sistema de roles
+        return self::estaAutenticado() ? self::ROL_ADMIN : '';
+    }
+
+    public static function esAdmin(): bool
+    {
+        return self::estaAutenticado() && self::rolActual() === self::ROL_ADMIN;
+    }
+
     public static function requerirWeb(): void
     {
         if (!self::estaAutenticado()) {
@@ -25,18 +45,69 @@ final class Auth
         }
     }
 
+    public static function requerirAdminWeb(): void
+    {
+        self::requerirWeb();
+        if (!self::esAdmin()) {
+            http_response_code(403);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo 'Acceso restringido: esta sección es solo para administradores.';
+            exit;
+        }
+    }
+
+    /**
+     * Verifica credenciales y retorna ['usuario' => string, 'rol' => 'admin'|'usuario'] o null.
+     *
+     * @return ?array{usuario: string, rol: string}
+     */
+    public static function verificarUsuario(string $usuario, string $clave, array $config): ?array
+    {
+        if (self::coincideCuenta(
+            $usuario,
+            $clave,
+            (string) ($config['admin_user'] ?? ''),
+            (string) ($config['admin_pass'] ?? ''),
+            (string) ($config['admin_pass_hash'] ?? '')
+        )) {
+            return ['usuario' => $usuario, 'rol' => self::ROL_ADMIN];
+        }
+
+        $userName = (string) ($config['usuario_user'] ?? '');
+        if ($userName !== '' && self::coincideCuenta(
+            $usuario,
+            $clave,
+            $userName,
+            (string) ($config['usuario_pass'] ?? ''),
+            (string) ($config['usuario_pass_hash'] ?? '')
+        )) {
+            return ['usuario' => $usuario, 'rol' => self::ROL_USUARIO];
+        }
+
+        return null;
+    }
+
     public static function verificarCredenciales(string $usuario, string $clave, array $config): bool
     {
-        if (!hash_equals((string) ($config['admin_user'] ?? ''), $usuario)) {
+        return self::verificarUsuario($usuario, $clave, $config) !== null;
+    }
+
+    private static function coincideCuenta(
+        string $usuario,
+        string $clave,
+        string $esperadoUser,
+        string $esperadoPass,
+        string $esperadoHash
+    ): bool {
+        if ($esperadoUser === '' || !hash_equals($esperadoUser, $usuario)) {
             return false;
         }
 
-        $hash = (string) ($config['admin_pass_hash'] ?? '');
-        if ($hash !== '') {
-            return password_verify($clave, $hash);
+        if ($esperadoHash !== '') {
+            return password_verify($clave, $esperadoHash);
         }
 
-        return hash_equals((string) ($config['admin_pass'] ?? ''), $clave);
+        return $esperadoPass !== '' && hash_equals($esperadoPass, $clave);
     }
 
     public static function csrfToken(): string

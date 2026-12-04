@@ -13,9 +13,12 @@ internal sealed class AplicacionBandeja : ApplicationContext
     private readonly BancoImagenes _banco;
     private readonly IPresentadorPausa _presentador;
     private readonly ClienteConfiguracionApi? _clienteApi;
+    private readonly ServidorNotificaciones? _servidorNotificaciones;
+    private readonly string _rutaApiConfig;
     private readonly SynchronizationContext? _uiContext;
     private readonly NotifyIcon _icono;
     private readonly System.Windows.Forms.Timer _timer;
+    private VentanaEstadoConexion? _ventanaEstado;
     private int _sincronizacionEnCurso;
 
     public AplicacionBandeja(
@@ -24,7 +27,10 @@ internal sealed class AplicacionBandeja : ApplicationContext
         IPresentadorPausa? presentador = null,
         MotorPausas? motor = null,
         BancoImagenes? banco = null,
-        ClienteConfiguracionApi? clienteApi = null)
+        ClienteConfiguracionApi? clienteApi = null,
+        ServidorNotificaciones? servidorNotificaciones = null,
+        string? rutaApiConfig = null,
+        bool mostrarVentanaAlIniciar = false)
     {
         _config = config;
         _estado = estado;
@@ -32,6 +38,8 @@ internal sealed class AplicacionBandeja : ApplicationContext
         _banco = banco ?? new BancoImagenes();
         _presentador = presentador ?? new VentanaPausa(new ReproductorSonido());
         _clienteApi = clienteApi;
+        _servidorNotificaciones = servidorNotificaciones;
+        _rutaApiConfig = rutaApiConfig ?? Path.Combine(AppContext.BaseDirectory, "api.json");
         _uiContext = SynchronizationContext.Current;
 
         if (_clienteApi is not null)
@@ -57,19 +65,165 @@ internal sealed class AplicacionBandeja : ApplicationContext
         };
 
         var menu = new ContextMenuStrip();
+        menu.Items.Add("Estado y conexión…", null, (_, _) => AbrirVentanaEstado());
+        if (_clienteApi is not null)
+        {
+            menu.Items.Add("Sincronizar ahora", null, (_, _) => _ = SincronizarAlEjecutarPausaAsync());
+        }
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Salir", null, (_, _) => Salir());
 
         _icono = new NotifyIcon
         {
             Icon = (Icon)SystemIcons.Application.Clone(),
             Visible = true,
-            Text = "Pausas Activas",
+            Text = "Pausas Activas (doble clic para estado y conexión)",
             ContextMenuStrip = menu
         };
+        _icono.DoubleClick += (_, _) => AbrirVentanaEstado();
 
         _timer = new System.Windows.Forms.Timer { Interval = 1000 };
         _timer.Tick += (_, _) => Evaluar();
         _timer.Start();
+
+        if (mostrarVentanaAlIniciar)
+        {
+            AbrirVentanaEstado();
+        }
+    }
+
+    internal ConfiguracionApp ConfiguracionActual => ObtenerConfiguracionActual();
+
+    internal void AbrirVentanaEstado()
+    {
+        if (_ventanaEstado is null || _ventanaEstado.IsDisposed)
+        {
+            _ventanaEstado = new VentanaEstadoConexion(
+                obtenerConfig: ObtenerConfiguracionActual,
+                obtenerApiConfig: () => _clienteApi?.ConfigApiActual ?? ConfiguracionApi.PorDefecto,
+                obtenerPuertoLocal: () => _servidorNotificaciones is not null && _servidorNotificaciones.PuertoActual > 0
+                    ? _servidorNotificaciones.PuertoActual
+                    : null,
+                verificarYGuardar: VerificarYGuardarConexionAsync,
+                probarAlerta: () => LanzarAlertaPruebaAsync());
+        }
+
+        _ventanaEstado.MostrarYVerificar();
+    }
+
+    private async Task<(bool Conectado, bool Registrado, string Mensaje)> VerificarYGuardarConexionAsync(string urlBaseApi, string apiKey)
+    {
+        if (_clienteApi is null)
+            return (false, false, "El cliente API no está inicializado.");
+
+        var actual = _clienteApi.ConfigApiActual;
+        var nuevaUrl = urlBaseApi.Trim().TrimEnd('/');
+        var nuevaKey = apiKey.Trim();
+
+        if (!string.Equals(actual.UrlBaseApi, nuevaUrl, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(actual.ApiKey, nuevaKey, StringComparison.Ordinal))
+        {
+            var actualizada = actual with
+            {
+                UrlBaseApi = nuevaUrl,
+                ApiKey = nuevaKey
+            };
+
+            try
+            {
+                actualizada.Guardar(_rutaApiConfig);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return (false, false, $"No se pudo guardar api.json: {ex.Message}");
+            }
+
+            _clienteApi.ActualizarConfigApi(actualizada);
+            _servidorNotificaciones?.ActualizarApiKey(nuevaKey);
+        }
+
+        var cfgApi = _clienteApi.ConfigApiActual;
+        if (!cfgApi.EstaHabilitada)
+            return (false, false, "Configura una URL válida (ej. http://127.0.0.1:8080).");
+
+        var resSync = await _clienteApi.SincronizarAsync().ConfigureAwait(false);
+        var registrado = false;
+
+        if (_servidorNotificaciones is not null && _servidorNotificaciones.PuertoActual > 0)
+        {
+            var urlNotif = cfgApi.ResolverUrlNotificacion(_servidorNotificaciones.PuertoActual);
+            registrado = await _clienteApi.RegistrarClienteAsync(urlNotif).ConfigureAwait(false);
+            _clienteApi.IniciarRespaldoPeriodico(urlNotif);
+        }
+
+        if (resSync.Exito)
+        {
+            lock (_configLock)
+            {
+                _config = resSync.Configuracion;
+            }
+        }
+
+        return (resSync.Exito, registrado, resSync.Mensaje);
+    }
+
+    internal async Task<(bool Ok, string Mensaje)> LanzarAlertaPruebaAsync(string? configJson = null)
+    {
+        if (!string.IsNullOrWhiteSpace(configJson))
+        {
+            var parsed = LectorConfiguracion.LeerDesdeJson(configJson, "alerta manual");
+            if (parsed.Advertencia is null)
+            {
+                lock (_configLock)
+                {
+                    _config = parsed.Configuracion;
+                }
+                _ventanaEstado?.ActualizarResumen();
+            }
+        }
+
+        var tcs = new TaskCompletionSource<(bool Ok, string Mensaje)>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        void EjecutarEnUi()
+        {
+            try
+            {
+                if (!DetectorSesion.EstaDesbloqueada())
+                {
+                    tcs.TrySetResult((false, "La sesión de Windows está bloqueada."));
+                    return;
+                }
+
+                var config = ObtenerConfiguracionActual();
+                var indice = _estado.PrevisualizarSiguiente(_banco.Cantidad);
+                var decision = _motor.DispararManual(indice, config.MaxPosposiciones);
+
+                if (decision.ConsumirIndice)
+                    _estado.ConfirmarMostrada(decision.IndiceImagen);
+
+                _presentador.Mostrar(
+                    _banco.Obtener(decision.IndiceImagen),
+                    decision.PosposicionesRestantes,
+                    config.DuracionSegundos);
+
+                tcs.TrySetResult((true, $"Alerta SST lanzada ({config.DuracionSegundos} s)."));
+            }
+            catch (Exception ex)
+            {
+                tcs.TrySetResult((false, $"No se pudo mostrar la alerta: {ex.Message}"));
+            }
+        }
+
+        if (_uiContext is not null)
+        {
+            _uiContext.Post(_ => EjecutarEnUi(), null);
+        }
+        else
+        {
+            EjecutarEnUi();
+        }
+
+        return await tcs.Task.ConfigureAwait(false);
     }
 
     private ConfiguracionApp ObtenerConfiguracionActual()
@@ -86,6 +240,8 @@ internal sealed class AplicacionBandeja : ApplicationContext
         {
             _config = nueva;
         }
+
+        _ventanaEstado?.ActualizarResumen();
 
         void NotificarUi()
         {
@@ -169,6 +325,9 @@ internal sealed class AplicacionBandeja : ApplicationContext
         {
             _clienteApi.ConfiguracionActualizada -= AlActualizarConfiguracion;
         }
+        _ventanaEstado?.CerrarDefinitivo();
+        _ventanaEstado?.Dispose();
+        _servidorNotificaciones?.Dispose();
         _clienteApi?.Dispose();
         _presentador.Cerrar();
         (_presentador as IDisposable)?.Dispose();

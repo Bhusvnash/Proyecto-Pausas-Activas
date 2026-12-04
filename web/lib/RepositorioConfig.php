@@ -185,7 +185,7 @@ final class RepositorioConfig
 
         $urlLimpia = trim($urlNotificacion);
         if (!self::esUrlHttpValida($urlLimpia)) {
-            return ['ok' => false, 'error' => 'La dirección debe comenzar con http:// o https://. Pídela a sistemas si no la tienes.'];
+            return ['ok' => false, 'error' => 'La dirección debe ser válida (ej. http://127.0.0.1:5055/api/notificar o http://192.168.1.50:5055/api/notificar). No uses 0.0.0.0.'];
         }
 
         $clientes = $this->obtenerClientes();
@@ -251,8 +251,18 @@ final class RepositorioConfig
             return false;
         }
 
-        $esquema = strtolower((string) parse_url($url, PHP_URL_SCHEME));
-        return $esquema === 'http' || $esquema === 'https';
+        $partes = parse_url($url);
+        if (!is_array($partes)) {
+            return false;
+        }
+
+        $esquema = strtolower((string) ($partes['scheme'] ?? ''));
+        $host = strtolower((string) ($partes['host'] ?? ''));
+        if (($esquema !== 'http' && $esquema !== 'https') || $host === '' || $host === '0.0.0.0' || $host === 'http' || $host === 'https') {
+            return false;
+        }
+
+        return true;
     }
 
     private function escribirJson(string $ruta, array $datos): void

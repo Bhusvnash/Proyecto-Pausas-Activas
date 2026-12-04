@@ -16,6 +16,6 @@ internal static class RegistroInicioWindows
         using var clave = Registry.CurrentUser.OpenSubKey(Clave, writable: true)
             ?? throw new IOException("No se encontró la clave Run del usuario.");
 
-        clave.SetValue(Nombre, $"\"{rutaExe}\"");
+        clave.SetValue(Nombre, $"\"{rutaExe}\" --bandeja");
     }
 }
