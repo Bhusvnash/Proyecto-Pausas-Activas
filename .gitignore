@@ -488,3 +488,9 @@ $RECYCLE.BIN/
 
 # PHP Web runtime storage
 web/storage/*.json
+
+# Compiled Windows service output (keep folder tracked)
+!/release/
+/release/*
+!/release/.gitkeep
+!/src/PausasActivas/Properties/PublishProfiles/Release.pubxml
