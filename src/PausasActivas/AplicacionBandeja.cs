@@ -13,10 +13,10 @@ internal sealed class AplicacionBandeja : ApplicationContext
     private readonly BancoImagenes _banco;
     private readonly IPresentadorPausa _presentador;
     private readonly ClienteConfiguracionApi? _clienteApi;
-    private readonly ServidorNotificaciones? _servidorNotificaciones;
     private readonly SynchronizationContext? _uiContext;
     private readonly NotifyIcon _icono;
     private readonly System.Windows.Forms.Timer _timer;
+    private int _sincronizacionEnCurso;
 
     public AplicacionBandeja(
         ConfiguracionApp config,
@@ -24,8 +24,7 @@ internal sealed class AplicacionBandeja : ApplicationContext
         IPresentadorPausa? presentador = null,
         MotorPausas? motor = null,
         BancoImagenes? banco = null,
-        ClienteConfiguracionApi? clienteApi = null,
-        ServidorNotificaciones? servidorNotificaciones = null)
+        ClienteConfiguracionApi? clienteApi = null)
     {
         _config = config;
         _estado = estado;
@@ -33,7 +32,6 @@ internal sealed class AplicacionBandeja : ApplicationContext
         _banco = banco ?? new BancoImagenes();
         _presentador = presentador ?? new VentanaPausa(new ReproductorSonido());
         _clienteApi = clienteApi;
-        _servidorNotificaciones = servidorNotificaciones;
         _uiContext = SynchronizationContext.Current;
 
         if (_clienteApi is not null)
@@ -59,10 +57,6 @@ internal sealed class AplicacionBandeja : ApplicationContext
         };
 
         var menu = new ContextMenuStrip();
-        if (_clienteApi is not null)
-        {
-            menu.Items.Add("Sincronizar ahora", null, (_, _) => _ = SincronizarManualAsync());
-        }
         menu.Items.Add("Salir", null, (_, _) => Salir());
 
         _icono = new NotifyIcon
@@ -111,28 +105,6 @@ internal sealed class AplicacionBandeja : ApplicationContext
         }
     }
 
-    private async Task SincronizarManualAsync()
-    {
-        if (_clienteApi is null)
-            return;
-
-        var resultado = await _clienteApi.SincronizarAsync().ConfigureAwait(false);
-        if (_uiContext is not null)
-        {
-            _uiContext.Post(_ =>
-            {
-                if (_icono.Visible)
-                {
-                    _icono.ShowBalloonTip(
-                        3000,
-                        "Pausas Activas",
-                        resultado.Mensaje,
-                        resultado.Exito ? ToolTipIcon.Info : ToolTipIcon.Warning);
-                }
-            }, null);
-        }
-    }
-
     private void Evaluar()
     {
         try
@@ -159,10 +131,34 @@ internal sealed class AplicacionBandeja : ApplicationContext
                 _banco.Obtener(decision.IndiceImagen),
                 decision.PosposicionesRestantes,
                 config.DuracionSegundos);
+
+            _ = SincronizarAlEjecutarPausaAsync();
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
         {
             System.Diagnostics.Debug.WriteLine(ex);
+        }
+    }
+
+    private async Task SincronizarAlEjecutarPausaAsync()
+    {
+        if (_clienteApi is null)
+            return;
+
+        if (Interlocked.Exchange(ref _sincronizacionEnCurso, 1) == 1)
+            return;
+
+        try
+        {
+            await _clienteApi.SincronizarAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"No se pudo sincronizar al ejecutar la pausa: {ex.Message}");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _sincronizacionEnCurso, 0);
         }
     }
 
@@ -173,7 +169,6 @@ internal sealed class AplicacionBandeja : ApplicationContext
         {
             _clienteApi.ConfiguracionActualizada -= AlActualizarConfiguracion;
         }
-        _servidorNotificaciones?.Dispose();
         _clienteApi?.Dispose();
         _presentador.Cerrar();
         (_presentador as IDisposable)?.Dispose();

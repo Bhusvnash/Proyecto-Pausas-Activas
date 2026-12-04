@@ -86,7 +86,7 @@ final class RepositorioConfig
                 continue;
             }
             if (!preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', $texto, $m)) {
-                $errores[] = "La hora \"$texto\" no tiene formato HH:mm válido (00:00 a 23:59).";
+                $errores[] = "La hora \"$texto\" no se entiende. Usa el formato 08:00 (de 00:00 a 23:59).";
                 continue;
             }
             $normalizada = sprintf('%02d:%02d', (int) $m[1], (int) $m[2]);
@@ -96,7 +96,7 @@ final class RepositorioConfig
         sort($horasOrdenadas, SORT_STRING);
 
         if (count($horasOrdenadas) === 0) {
-            $errores[] = 'Debes configurar al menos una hora de pausa.';
+            $errores[] = 'Elige al menos una hora de la jornada para las pausas.';
         }
 
         $diasRaw = $entrada['diasLaborables'] ?? [];
@@ -109,7 +109,7 @@ final class RepositorioConfig
         foreach ($diasRaw as $dia) {
             $texto = trim((string) $dia);
             if (!array_key_exists($texto, self::DIAS_VALIDOS)) {
-                $errores[] = "Día inválido: \"$texto\".";
+                $errores[] = "El día \"$texto\" no está en la lista.";
                 continue;
             }
             $diasLimpios[$texto] = true;
@@ -121,22 +121,22 @@ final class RepositorioConfig
         ));
 
         if (count($diasOrdenados) === 0) {
-            $errores[] = 'Debes seleccionar al menos un día laborable.';
+            $errores[] = 'Marca al menos un día de la semana.';
         }
 
         $duracionSegundos = filter_var($entrada['duracionSegundos'] ?? null, FILTER_VALIDATE_INT);
         if ($duracionSegundos === false || $duracionSegundos < 5 || $duracionSegundos > 3600) {
-            $errores[] = 'La duración de la pausa debe estar entre 5 y 3600 segundos.';
+            $errores[] = 'Cada pausa debe durar entre 5 segundos y 1 hora.';
         }
 
         $posponerMinutos = filter_var($entrada['posponerMinutos'] ?? null, FILTER_VALIDATE_INT);
         if ($posponerMinutos === false || $posponerMinutos < 1 || $posponerMinutos > 60) {
-            $errores[] = 'El tiempo de posposición debe estar entre 1 y 60 minutos.';
+            $errores[] = 'El aplazamiento debe ser de 1 a 60 minutos.';
         }
 
         $maxPosposiciones = filter_var($entrada['maxPosposiciones'] ?? null, FILTER_VALIDATE_INT);
         if ($maxPosposiciones === false || $maxPosposiciones < 0 || $maxPosposiciones > 10) {
-            $errores[] = 'El máximo de posposiciones debe estar entre 0 y 10.';
+            $errores[] = 'Se puede posponer de 0 a 10 veces (0 = no se puede posponer).';
         }
 
         if ($errores !== []) {
@@ -185,7 +185,7 @@ final class RepositorioConfig
 
         $urlLimpia = trim($urlNotificacion);
         if (!self::esUrlHttpValida($urlLimpia)) {
-            return ['ok' => false, 'error' => 'La URL de notificación debe comenzar con http:// o https://.'];
+            return ['ok' => false, 'error' => 'La dirección debe comenzar con http:// o https://. Pídela a sistemas si no la tienes.'];
         }
 
         $clientes = $this->obtenerClientes();
