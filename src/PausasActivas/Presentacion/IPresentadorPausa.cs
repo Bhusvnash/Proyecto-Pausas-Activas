@@ -9,5 +9,6 @@ internal interface IPresentadorPausa
     event EventHandler? TermineSolicitado;
 
     void Mostrar(Image imagen, int posposicionesRestantes, int duracionSegundos = ConstantesPausa.DuracionSegundos);
+    void MostrarSecuencia(IReadOnlyList<Image> imagenes, int posposicionesRestantes, int duracionSegundos = ConstantesPausa.DuracionSegundos, int segundosPorImagen = 60);
     void Cerrar();
 }

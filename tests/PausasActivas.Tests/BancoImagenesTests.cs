@@ -107,4 +107,17 @@ public class BancoImagenesTests : IDisposable
         banco.Dispose();
         Assert.Equal(0, banco.Cantidad);
     }
+
+    [Fact]
+    public void Secuencia_comienza_en_imagen_1_y_avanza_cada_minuto_con_wrap()
+    {
+        Assert.Equal(0, PausasActivas.Presentacion.VentanaPausa.CalcularIndiceSecuencia(0, 60, 7));
+        Assert.Equal(0, PausasActivas.Presentacion.VentanaPausa.CalcularIndiceSecuencia(59, 60, 7));
+        Assert.Equal(1, PausasActivas.Presentacion.VentanaPausa.CalcularIndiceSecuencia(60, 60, 7));
+        Assert.Equal(2, PausasActivas.Presentacion.VentanaPausa.CalcularIndiceSecuencia(120, 60, 7));
+        Assert.Equal(4, PausasActivas.Presentacion.VentanaPausa.CalcularIndiceSecuencia(240, 60, 7));
+        Assert.Equal(6, PausasActivas.Presentacion.VentanaPausa.CalcularIndiceSecuencia(360, 60, 7));
+        // Al superar las 7 imágenes vuelve a la primera (índice 0)
+        Assert.Equal(0, PausasActivas.Presentacion.VentanaPausa.CalcularIndiceSecuencia(420, 60, 7));
+    }
 }

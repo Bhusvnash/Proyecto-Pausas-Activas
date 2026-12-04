@@ -6,7 +6,6 @@ internal sealed class VentanaEstadoConexion : Form
 {
     private readonly Func<ConfiguracionApp> _obtenerConfig;
     private readonly Func<ConfiguracionApi> _obtenerApiConfig;
-    private readonly Func<int?> _obtenerPuertoLocal;
     private readonly Func<string, string, Task<(bool Conectado, bool Registrado, string Mensaje)>> _verificarYGuardar;
     private readonly Func<Task<(bool Ok, string Mensaje)>> _probarAlerta;
 
@@ -14,27 +13,21 @@ internal sealed class VentanaEstadoConexion : Form
     private readonly Label _lblEstadoDetalle = new();
     private readonly TextBox _txtUrlApi = new();
     private readonly TextBox _txtApiKey = new();
-    private readonly Label _lblPuerto = new();
-    private readonly TextBox _txtUrlLocal = new();
-    private readonly TextBox _txtUrlLan = new();
     private readonly Label _lblResumenConfig = new();
     private readonly Button _btnVerificar = new();
     private readonly Button _btnGuardarConectar = new();
     private readonly Button _btnProbarAlerta = new();
-    private readonly Button _btnCopiarLan = new();
     private readonly Button _btnOcultar = new();
     private bool _cierreDefinitivo;
 
     public VentanaEstadoConexion(
         Func<ConfiguracionApp> obtenerConfig,
         Func<ConfiguracionApi> obtenerApiConfig,
-        Func<int?> obtenerPuertoLocal,
         Func<string, string, Task<(bool Conectado, bool Registrado, string Mensaje)>> verificarYGuardar,
         Func<Task<(bool Ok, string Mensaje)>> probarAlerta)
     {
         _obtenerConfig = obtenerConfig;
         _obtenerApiConfig = obtenerApiConfig;
-        _obtenerPuertoLocal = obtenerPuertoLocal;
         _verificarYGuardar = verificarYGuardar;
         _probarAlerta = probarAlerta;
 
@@ -91,26 +84,6 @@ internal sealed class VentanaEstadoConexion : Form
         var api = _obtenerApiConfig();
         _txtUrlApi.Text = api.UrlBaseApi;
         _txtApiKey.Text = api.ApiKey;
-
-        var puerto = _obtenerPuertoLocal();
-        if (puerto.HasValue)
-        {
-            _lblPuerto.Text = $"● Servicio local activo en puerto {puerto.Value} (escuchando en red local)";
-            _lblPuerto.ForeColor = Color.FromArgb(20, 83, 45);
-            _txtUrlLocal.Text = $"http://127.0.0.1:{puerto.Value}/api/notificar";
-            var ipLan = ConfiguracionApi.ObtenerIpLan();
-            _txtUrlLan.Text = ipLan is not null
-                ? $"http://{ipLan}:{puerto.Value}/api/notificar"
-                : $"http://127.0.0.1:{puerto.Value}/api/notificar";
-        }
-        else
-        {
-            _lblPuerto.Text = "○ Servicio local no iniciado (revisa api.json o si el puerto está ocupado)";
-            _lblPuerto.ForeColor = Color.FromArgb(155, 28, 28);
-            _txtUrlLocal.Text = "No disponible";
-            _txtUrlLan.Text = "No disponible";
-        }
-
         CargarResumenConfig();
     }
 
@@ -202,7 +175,7 @@ internal sealed class VentanaEstadoConexion : Form
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(680, 565);
+        ClientSize = new Size(680, 425);
         BackColor = crema;
         Font = new Font("Segoe UI", 9.5F);
 
@@ -247,55 +220,22 @@ internal sealed class VentanaEstadoConexion : Form
 
         var lblUrl = new Label { Text = "URL del servidor web:", Location = new Point(16, 100), AutoSize = true };
         _txtUrlApi.Location = new Point(16, 120);
-        _txtUrlApi.Size = new Size(290, 26);
+        _txtUrlApi.Size = new Size(270, 26);
 
-        var lblKey = new Label { Text = "API Key:", Location = new Point(320, 100), AutoSize = true };
-        _txtApiKey.Location = new Point(320, 120);
-        _txtApiKey.Size = new Size(175, 26);
+        var lblKey = new Label { Text = "API Key:", Location = new Point(298, 100), AutoSize = true };
+        _txtApiKey.Location = new Point(298, 120);
+        _txtApiKey.Size = new Size(172, 26);
 
         _btnGuardarConectar.Text = "Guardar y conectar";
-        _btnGuardarConectar.Location = new Point(504, 118);
-        _btnGuardarConectar.Size = new Size(120, 30);
+        _btnGuardarConectar.Location = new Point(480, 118);
+        _btnGuardarConectar.Size = new Size(144, 30);
         EstilizarBoton(_btnGuardarConectar, verde, Color.White, verde);
         _btnGuardarConectar.Click += async (_, _) => await EjecutarVerificacionAsync(guardar: true);
 
         cardWeb.Controls.AddRange([_lblEstadoBadge, _lblEstadoDetalle, lblUrl, _txtUrlApi, lblKey, _txtApiKey, _btnGuardarConectar]);
 
-        // Tarjeta 2: Servicio local (para pruebas desde la web)
-        var cardLocal = CrearTarjeta("2. Servicio local de este PC (para recibir alertas de la web)", 16, 202, 640, 130, borde);
-        _lblPuerto.Location = new Point(16, 34);
-        _lblPuerto.Size = new Size(604, 22);
-        _lblPuerto.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-
-        var lblLocal = new Label { Text = "URL en este PC:", Location = new Point(16, 64), AutoSize = true };
-        _txtUrlLocal.Location = new Point(120, 61);
-        _txtUrlLocal.Size = new Size(375, 24);
-        _txtUrlLocal.ReadOnly = true;
-        _txtUrlLocal.BackColor = crema;
-
-        var lblLan = new Label { Text = "URL en red LAN:", Location = new Point(16, 94), AutoSize = true };
-        _txtUrlLan.Location = new Point(120, 91);
-        _txtUrlLan.Size = new Size(375, 24);
-        _txtUrlLan.ReadOnly = true;
-        _txtUrlLan.BackColor = crema;
-
-        _btnCopiarLan.Text = "Copiar URL LAN";
-        _btnCopiarLan.Location = new Point(504, 89);
-        _btnCopiarLan.Size = new Size(120, 28);
-        EstilizarBoton(_btnCopiarLan, Color.White, verde, borde);
-        _btnCopiarLan.Click += (_, _) =>
-        {
-            if (!string.IsNullOrWhiteSpace(_txtUrlLan.Text) && _txtUrlLan.Text.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-            {
-                Clipboard.SetText(_txtUrlLan.Text);
-                EstablecerEstadoVisual(true, $"Copiada al portapapeles: {_txtUrlLan.Text}");
-            }
-        };
-
-        cardLocal.Controls.AddRange([_lblPuerto, lblLocal, _txtUrlLocal, lblLan, _txtUrlLan, _btnCopiarLan]);
-
-        // Tarjeta 3: Configuración activa
-        var cardCfg = CrearTarjeta("3. Configuración activa cargada", 16, 344, 640, 102, borde);
+        // Tarjeta 2: Configuración activa
+        var cardCfg = CrearTarjeta("2. Configuración activa cargada", 16, 202, 640, 104, borde);
         _lblResumenConfig.Location = new Point(16, 34);
         _lblResumenConfig.Size = new Size(604, 58);
         _lblResumenConfig.ForeColor = Color.FromArgb(40, 52, 45);
@@ -303,13 +243,13 @@ internal sealed class VentanaEstadoConexion : Form
 
         // Barra de botones inferior
         _btnVerificar.Text = "Verificar conexión ahora";
-        _btnVerificar.Location = new Point(16, 460);
+        _btnVerificar.Location = new Point(16, 320);
         _btnVerificar.Size = new Size(185, 34);
         EstilizarBoton(_btnVerificar, verde, Color.White, verde);
         _btnVerificar.Click += async (_, _) => await EjecutarVerificacionAsync(guardar: false);
 
         _btnProbarAlerta.Text = "Probar alerta SST aquí";
-        _btnProbarAlerta.Location = new Point(212, 460);
+        _btnProbarAlerta.Location = new Point(212, 320);
         _btnProbarAlerta.Size = new Size(175, 34);
         EstilizarBoton(_btnProbarAlerta, Color.White, verde, verde);
         _btnProbarAlerta.Click += async (_, _) =>
@@ -319,12 +259,12 @@ internal sealed class VentanaEstadoConexion : Form
         };
 
         _btnOcultar.Text = "Ocultar en bandeja";
-        _btnOcultar.Location = new Point(516, 460);
+        _btnOcultar.Location = new Point(516, 320);
         _btnOcultar.Size = new Size(140, 34);
         EstilizarBoton(_btnOcultar, Color.White, Color.FromArgb(90, 98, 92), borde);
         _btnOcultar.Click += (_, _) => Hide();
 
-        contenido.Controls.AddRange([cardWeb, cardLocal, cardCfg, _btnVerificar, _btnProbarAlerta, _btnOcultar]);
+        contenido.Controls.AddRange([cardWeb, cardCfg, _btnVerificar, _btnProbarAlerta, _btnOcultar]);
         Controls.Add(contenido);
         Controls.Add(header);
 

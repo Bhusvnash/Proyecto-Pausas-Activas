@@ -44,6 +44,8 @@ internal sealed class BancoImagenes : IDisposable
 
     public int Cantidad => _imagenes.Count;
 
+    public IReadOnlyList<Image> Todas => _imagenes;
+
     public Image Obtener(int indiceUnoBased)
     {
         var indice = Math.Clamp(indiceUnoBased, 1, _imagenes.Count) - 1;

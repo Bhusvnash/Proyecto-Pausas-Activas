@@ -101,9 +101,6 @@ internal sealed class AplicacionBandeja : ApplicationContext
             _ventanaEstado = new VentanaEstadoConexion(
                 obtenerConfig: ObtenerConfiguracionActual,
                 obtenerApiConfig: () => _clienteApi?.ConfigApiActual ?? ConfiguracionApi.PorDefecto,
-                obtenerPuertoLocal: () => _servidorNotificaciones is not null && _servidorNotificaciones.PuertoActual > 0
-                    ? _servidorNotificaciones.PuertoActual
-                    : null,
                 verificarYGuardar: VerificarYGuardarConexionAsync,
                 probarAlerta: () => LanzarAlertaPruebaAsync());
         }
@@ -201,10 +198,11 @@ internal sealed class AplicacionBandeja : ApplicationContext
                 if (decision.ConsumirIndice)
                     _estado.ConfirmarMostrada(decision.IndiceImagen);
 
-                _presentador.Mostrar(
-                    _banco.Obtener(decision.IndiceImagen),
+                _presentador.MostrarSecuencia(
+                    _banco.Todas,
                     decision.PosposicionesRestantes,
-                    config.DuracionSegundos);
+                    config.DuracionSegundos,
+                    segundosPorImagen: 60);
 
                 tcs.TrySetResult((true, $"Alerta SST lanzada ({config.DuracionSegundos} s)."));
             }
@@ -283,10 +281,11 @@ internal sealed class AplicacionBandeja : ApplicationContext
             if (decision.ConsumirIndice)
                 _estado.ConfirmarMostrada(decision.IndiceImagen);
 
-            _presentador.Mostrar(
-                _banco.Obtener(decision.IndiceImagen),
+            _presentador.MostrarSecuencia(
+                _banco.Todas,
                 decision.PosposicionesRestantes,
-                config.DuracionSegundos);
+                config.DuracionSegundos,
+                segundosPorImagen: 60);
 
             _ = SincronizarAlEjecutarPausaAsync();
         }

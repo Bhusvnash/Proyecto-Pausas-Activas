@@ -14,7 +14,11 @@ internal sealed class VentanaPausa : Form, IPresentadorPausa
     private readonly Button _saltar = new();
     private readonly Button _termine = new();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
+    private IReadOnlyList<Image> _secuenciaImagenes = [];
     private int _segundosRestantes;
+    private int _segundosTranscurridos;
+    private int _segundosPorImagen = 60;
+    private int _indiceImagenActual;
     private bool _contando;
     private bool _cierreInterno;
     private bool _notificando;
@@ -33,9 +37,23 @@ internal sealed class VentanaPausa : Form, IPresentadorPausa
     public event EventHandler? SaltarSolicitado;
     public event EventHandler? TermineSolicitado;
 
-    public void Mostrar(Image imagen, int posposicionesRestantes, int duracionSegundos = ConstantesPausa.DuracionSegundos)
+    public void Mostrar(Image imagen, int posposicionesRestantes, int duracionSegundos = ConstantesPausa.DuracionSegundos) =>
+        MostrarSecuencia([imagen], posposicionesRestantes, duracionSegundos, 60);
+
+    public void MostrarSecuencia(
+        IReadOnlyList<Image> imagenes,
+        int posposicionesRestantes,
+        int duracionSegundos = ConstantesPausa.DuracionSegundos,
+        int segundosPorImagen = 60)
     {
-        _imagen.Image = imagen;
+        if (imagenes.Count == 0)
+            throw new ArgumentException("Debe proporcionarse al menos una imagen.", nameof(imagenes));
+
+        _secuenciaImagenes = imagenes;
+        _segundosPorImagen = Math.Max(1, segundosPorImagen);
+        _segundosTranscurridos = 0;
+        _indiceImagenActual = 0;
+        _imagen.Image = _secuenciaImagenes[0];
         _segundosRestantes = Math.Max(1, duracionSegundos);
         _contando = true;
         _contador.Text = Formatear(_segundosRestantes);
@@ -92,11 +110,25 @@ internal sealed class VentanaPausa : Form, IPresentadorPausa
             return;
 
         if (_segundosRestantes > 0)
+        {
             _segundosRestantes--;
+            _segundosTranscurridos++;
+        }
 
         _contador.Text = Formatear(_segundosRestantes);
         if (_segundosRestantes > 0)
+        {
+            if (_secuenciaImagenes.Count > 1)
+            {
+                var nuevoIndice = CalcularIndiceSecuencia(_segundosTranscurridos, _segundosPorImagen, _secuenciaImagenes.Count);
+                if (nuevoIndice != _indiceImagenActual)
+                {
+                    _indiceImagenActual = nuevoIndice;
+                    _imagen.Image = _secuenciaImagenes[_indiceImagenActual];
+                }
+            }
             return;
+        }
 
         _contando = false;
         _posponer.Visible = false;
@@ -104,6 +136,15 @@ internal sealed class VentanaPausa : Form, IPresentadorPausa
         _termine.Visible = true;
         ActiveControl = null;
         _sonido.Reproducir();
+    }
+
+    internal static int CalcularIndiceSecuencia(int segundosTranscurridos, int segundosPorImagen, int totalImagenes)
+    {
+        if (totalImagenes <= 1)
+            return 0;
+
+        var paso = Math.Max(1, segundosPorImagen);
+        return Math.Max(0, segundosTranscurridos) / paso % totalImagenes;
     }
 
     private void PedirSaltar()
