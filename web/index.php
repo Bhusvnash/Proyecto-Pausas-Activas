@@ -45,11 +45,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             } else {
                 $clientes = $repo->obtenerClientes();
                 if ($clientes !== []) {
-                    $reporteNotificacion = $notificador->notificarTodos($clientes, $resultado['config']);
-                    $repo->actualizarEstadoClientes($reporteNotificacion);
-                    $okCount = count(array_filter($reporteNotificacion, static fn (array $r): bool => $r['ok']));
-                    $total = count($reporteNotificacion);
-                    $mensajeExito = "Listo. El horario quedó guardado y se notificó a $okCount de $total computadora(s).";
+                    $clientesDirectos = [];
+                    $activosPorHeartbeat = 0;
+                    foreach ($clientes as $c) {
+                        $hostC = strtolower((string) parse_url((string) ($c['urlNotificacion'] ?? ''), PHP_URL_HOST));
+                        if (RepositorioConfig::estaConectadoPorHeartbeat($c, 35) && $hostC !== '127.0.0.1' && $hostC !== 'localhost') {
+                            $activosPorHeartbeat++;
+                        } else {
+                            $clientesDirectos[] = $c;
+                        }
+                    }
+
+                    $okDirectos = 0;
+                    if ($clientesDirectos !== []) {
+                        $reporteNotificacion = $notificador->notificarTodos($clientesDirectos, $resultado['config']);
+                        $repo->actualizarEstadoClientes($reporteNotificacion);
+                        $okDirectos = count(array_filter($reporteNotificacion, static fn (array $r): bool => $r['ok']));
+                    }
+
+                    $okTotal = $okDirectos + $activosPorHeartbeat;
+                    $total = count($clientes);
+                    $mensajeExito = "Listo. El horario quedó guardado y se aplicará en $okTotal de $total computadora(s) conectada(s).";
                 } else {
                     $mensajeExito = 'Listo. El horario quedó guardado. Las computadoras lo tomarán al encenderse o al vincularse.';
                 }

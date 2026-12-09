@@ -44,6 +44,7 @@ if ($tipo === 'zip') {
         'escucharEnTodasLasInterfaces' => true,
         'urlNotificacionPublica' => '',
         'intervaloRespaldoSegundos' => 300,
+        'intervaloHeartbeatSegundos' => 10,
         'timeoutSegundos' => 5,
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . PHP_EOL;
 

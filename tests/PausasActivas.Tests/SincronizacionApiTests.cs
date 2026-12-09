@@ -196,6 +196,55 @@ public class SincronizacionApiTests : IDisposable
         Assert.True(alertaLanzada);
     }
 
+    [Fact]
+    public async Task Heartbeat_actualiza_configuracion_y_ejecuta_alerta_remota()
+    {
+        var respJson = """
+            {
+              "ok": true,
+              "versionConfig": 8,
+              "comando": "lanzar_alerta",
+              "config": {
+                "version": 8,
+                "horasPausa": ["09:00", "15:00"],
+                "diasLaborables": ["Monday", "Tuesday"],
+                "duracionSegundos": 25,
+                "posponerMinutos": 2,
+                "maxPosposiciones": 1
+              }
+            }
+            """;
+
+        bool envioHeaderNgrok = false;
+        var handler = new FakeHttpHandler(req =>
+        {
+            envioHeaderNgrok = req.Headers.Contains("ngrok-skip-browser-warning");
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(respJson, Encoding.UTF8, "application/json")
+            };
+        });
+
+        var apiConfig = new ConfiguracionApi("https://ejemplo.ngrok-free.app", "key-1", 5055, true, "", 300, 5, 10);
+        var rutaCache = Path.Combine(_directorio, "hb.cache.json");
+        using var http = new HttpClient(handler);
+        using var cliente = new ClienteConfiguracionApi(apiConfig, http, rutaCache);
+
+        ConfiguracionApp? cfgEvento = null;
+        string? alertaConfig = null;
+        cliente.ConfiguracionActualizada += (_, c) => cfgEvento = c;
+        cliente.AlertaRemotaSolicitada += (_, json) => alertaConfig = json;
+
+        var ok = await cliente.EnviarHeartbeatAsync("http://10.207.10.33:5055/api/notificar", sesionDesbloqueada: true);
+
+        Assert.True(ok);
+        Assert.True(envioHeaderNgrok);
+        Assert.NotNull(cfgEvento);
+        Assert.Equal(8, cfgEvento!.Version);
+        Assert.Equal(25, cfgEvento.DuracionSegundos);
+        Assert.NotNull(alertaConfig);
+    }
+
     private sealed class FakeHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

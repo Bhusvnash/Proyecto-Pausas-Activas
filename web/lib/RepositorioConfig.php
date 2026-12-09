@@ -245,6 +245,109 @@ final class RepositorioConfig
         $this->escribirJson($this->archivoClientes, $clientes);
     }
 
+    /**
+     * Registra un heartbeat del equipo y extrae cualquier comando pendiente (lanzar_alerta / sincronizar).
+     *
+     * @return array{cliente: array, comando: ?string, config: array}
+     */
+    public function registrarHeartbeat(
+        string $nombreEquipo,
+        string $urlNotificacion,
+        int $versionReportada,
+        bool $sesionDesbloqueada
+    ): array {
+        $nombreLimpio = trim($nombreEquipo) !== '' ? trim($nombreEquipo) : 'Equipo-Windows';
+        $urlLimpia = trim($urlNotificacion);
+        if (!self::esUrlHttpValida($urlLimpia)) {
+            $urlLimpia = 'http://127.0.0.1:5055/api/notificar';
+        }
+
+        $clientes = $this->obtenerClientes();
+        $idPorUrl = sha1(strtolower($urlLimpia));
+        $ahoraIso = date(DATE_ATOM);
+        $ahoraTs = time();
+        $comando = null;
+        $actualizado = null;
+
+        foreach ($clientes as &$cliente) {
+            $mismoId = ($cliente['id'] ?? '') === $idPorUrl;
+            $mismoNombre = strcasecmp((string) ($cliente['nombreEquipo'] ?? ''), $nombreLimpio) === 0;
+            if ($mismoId || $mismoNombre) {
+                $cliente['nombreEquipo'] = $nombreLimpio;
+                $cliente['urlNotificacion'] = $urlLimpia;
+                $cliente['ultimoContacto'] = $ahoraIso;
+                $cliente['ultimoHeartbeat'] = $ahoraTs;
+                $cliente['versionReportada'] = $versionReportada;
+                $cliente['sesionDesbloqueada'] = $sesionDesbloqueada;
+                $cliente['ultimoEnvioOk'] = true;
+                $cliente['ultimoEstado'] = 'Conectado';
+
+                if (!empty($cliente['comandoPendiente'])) {
+                    $comando = (string) $cliente['comandoPendiente'];
+                    unset($cliente['comandoPendiente'], $cliente['comandoEncoladoEn']);
+                }
+
+                $actualizado = $cliente;
+                break;
+            }
+        }
+        unset($cliente);
+
+        if ($actualizado === null) {
+            $actualizado = [
+                'id' => $idPorUrl,
+                'nombreEquipo' => $nombreLimpio,
+                'urlNotificacion' => $urlLimpia,
+                'ultimoContacto' => $ahoraIso,
+                'ultimoHeartbeat' => $ahoraTs,
+                'versionReportada' => $versionReportada,
+                'sesionDesbloqueada' => $sesionDesbloqueada,
+                'ultimoEnvioOk' => true,
+                'ultimoEstado' => 'Conectado',
+            ];
+            $clientes[] = $actualizado;
+        }
+
+        $this->escribirJson($this->archivoClientes, $clientes);
+
+        return [
+            'cliente' => $actualizado,
+            'comando' => $comando,
+            'config' => $this->obtenerConfig(),
+        ];
+    }
+
+    public function encolarComando(string $clienteId, string $comando): bool
+    {
+        $clientes = $this->obtenerClientes();
+        $encontrado = false;
+        foreach ($clientes as &$cliente) {
+            if (($cliente['id'] ?? '') === $clienteId) {
+                $cliente['comandoPendiente'] = $comando;
+                $cliente['comandoEncoladoEn'] = date(DATE_ATOM);
+                $encontrado = true;
+                break;
+            }
+        }
+        unset($cliente);
+
+        if ($encontrado) {
+            $this->escribirJson($this->archivoClientes, $clientes);
+        }
+
+        return $encontrado;
+    }
+
+    public static function estaConectadoPorHeartbeat(array $cliente, int $ventanaSegundos = 35): bool
+    {
+        $ts = isset($cliente['ultimoHeartbeat']) ? (int) $cliente['ultimoHeartbeat'] : 0;
+        if ($ts <= 0) {
+            return false;
+        }
+
+        return (time() - $ts) <= $ventanaSegundos;
+    }
+
     private static function esUrlHttpValida(string $url): bool
     {
         if (!filter_var($url, FILTER_VALIDATE_URL)) {

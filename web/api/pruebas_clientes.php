@@ -26,6 +26,12 @@ $repo = new RepositorioConfig($configApp['storage_dir']);
 $notificador = new NotificadorClientes($configApp['api_key'], (int) ($configApp['timeout_notificacion_seg'] ?? 2));
 $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
+function esLoopbackUrl(string $url): bool
+{
+    $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+    return $host === '127.0.0.1' || $host === 'localhost';
+}
+
 if ($metodo === 'GET') {
     $clientes = $repo->obtenerClientes();
     $estados = [];
@@ -35,6 +41,24 @@ if ($metodo === 'GET') {
         if ($id === '' || $url === '') {
             continue;
         }
+
+        if (RepositorioConfig::estaConectadoPorHeartbeat($cliente, 35)) {
+            $estados[] = [
+                'id' => $id,
+                'nombreEquipo' => (string) ($cliente['nombreEquipo'] ?? ''),
+                'urlNotificacion' => $url,
+                'conectado' => true,
+                'mensaje' => 'Conectado',
+                'datos' => [
+                    'ok' => true,
+                    'nombreEquipo' => (string) ($cliente['nombreEquipo'] ?? ''),
+                    'version' => (int) ($cliente['versionReportada'] ?? 0),
+                    'sesionDesbloqueada' => (bool) ($cliente['sesionDesbloqueada'] ?? true),
+                ],
+            ];
+            continue;
+        }
+
         $res = $notificador->consultarEstado($url);
         $estados[] = [
             'id' => $id,
@@ -106,8 +130,36 @@ if ($clienteEncontrado === null) {
 }
 
 $urlCliente = (string) ($clienteEncontrado['urlNotificacion'] ?? '');
+$conectadoHeartbeat = RepositorioConfig::estaConectadoPorHeartbeat($clienteEncontrado, 35);
 
 if ($accion === 'lanzar_alerta') {
+    // Si es local (127.0.0.1), intentamos disparo instantáneo primero
+    if (esLoopbackUrl($urlCliente)) {
+        $resDirecto = $notificador->lanzarAlertaSst($urlCliente, $repo->obtenerConfig());
+        if ($resDirecto['ok']) {
+            echo json_encode([
+                'ok' => true,
+                'clienteId' => $clienteId,
+                'nombreEquipo' => (string) ($clienteEncontrado['nombreEquipo'] ?? ''),
+                'mensaje' => $resDirecto['mensaje'],
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+    }
+
+    // Si el equipo está conectado vía heartbeat (ngrok / hosting / otra red), encolamos la orden
+    if ($conectadoHeartbeat) {
+        $repo->encolarComando($clienteId, 'lanzar_alerta');
+        echo json_encode([
+            'ok' => true,
+            'clienteId' => $clienteId,
+            'nombreEquipo' => (string) ($clienteEncontrado['nombreEquipo'] ?? ''),
+            'mensaje' => 'Alerta SST enviada. Aparecerá en el equipo en pocos segundos.',
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    // Respaldo directo en red local
     $res = $notificador->lanzarAlertaSst($urlCliente, $repo->obtenerConfig());
     http_response_code($res['ok'] ? 200 : 502);
     echo json_encode([
@@ -120,12 +172,32 @@ if ($accion === 'lanzar_alerta') {
 }
 
 if ($accion === 'notificar_uno') {
+    if ($conectadoHeartbeat && !esLoopbackUrl($urlCliente)) {
+        $repo->encolarComando($clienteId, 'sincronizar');
+        echo json_encode([
+            'ok' => true,
+            'clienteId' => $clienteId,
+            'mensaje' => 'Sincronización programada. El equipo descargará el horario en pocos segundos.',
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     $configActual = $repo->obtenerConfig();
     $res = $notificador->notificarTodos([$clienteEncontrado], $configActual);
     if ($res !== []) {
         $repo->actualizarEstadoClientes($res);
     }
     $item = $res[$clienteId] ?? ['ok' => false, 'mensaje' => 'Sin respuesta.'];
+    if (!$item['ok'] && $conectadoHeartbeat) {
+        $repo->encolarComando($clienteId, 'sincronizar');
+        echo json_encode([
+            'ok' => true,
+            'clienteId' => $clienteId,
+            'mensaje' => 'Sincronización programada vía conexión activa.',
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     http_response_code($item['ok'] ? 200 : 502);
     echo json_encode([
         'ok' => $item['ok'],

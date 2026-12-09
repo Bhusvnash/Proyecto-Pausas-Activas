@@ -76,6 +76,7 @@ internal static class Program
             {
                 var urlNotificacion = apiConfig.ResolverUrlNotificacion(servidor.PuertoActual);
                 _ = clienteApi.RegistrarClienteAsync(urlNotificacion);
+                clienteApi.IniciarHeartbeat(urlNotificacion, DetectorSesion.EstaDesbloqueada);
                 clienteApi.IniciarRespaldoPeriodico(urlNotificacion);
             }
         }
@@ -86,6 +87,7 @@ internal static class Program
             servidor = null;
             if (apiConfig.EstaHabilitada)
             {
+                clienteApi.IniciarHeartbeat(null, DetectorSesion.EstaDesbloqueada);
                 clienteApi.IniciarRespaldoPeriodico();
             }
         }

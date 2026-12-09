@@ -15,6 +15,8 @@ internal sealed class ClienteConfiguracionApi : IDisposable
     private readonly string _rutaCache;
     private readonly SemaphoreSlim _semaforo = new(1, 1);
     private System.Threading.Timer? _timerRespaldo;
+    private System.Threading.Timer? _timerHeartbeat;
+    private int _heartbeatEnCurso;
     private bool _disposed;
 
     public ClienteConfiguracionApi(
@@ -48,6 +50,7 @@ internal sealed class ClienteConfiguracionApi : IDisposable
     public ConfiguracionApp ConfiguracionActual { get; private set; }
 
     public event EventHandler<ConfiguracionApp>? ConfiguracionActualizada;
+    public event EventHandler<string?>? AlertaRemotaSolicitada;
 
     public async Task<(ConfiguracionApp Configuracion, string? Advertencia)> CargarInicialAsync(
         string rutaConfigLocal,
@@ -197,8 +200,117 @@ internal sealed class ClienteConfiguracionApi : IDisposable
             periodo);
     }
 
+    public async Task<bool> EnviarHeartbeatAsync(
+        string? urlNotificacion,
+        bool sesionDesbloqueada,
+        CancellationToken ct = default)
+    {
+        if (!_apiConfig.EstaHabilitada)
+            return false;
+
+        try
+        {
+            var url = $"{_apiConfig.UrlBaseApi.TrimEnd('/')}/api/heartbeat.php";
+            var payload = JsonSerializer.Serialize(new
+            {
+                nombreEquipo = Environment.MachineName,
+                urlNotificacion = string.IsNullOrWhiteSpace(urlNotificacion)
+                    ? "http://127.0.0.1:5055/api/notificar"
+                    : urlNotificacion,
+                version = ConfiguracionActual.Version,
+                sesionDesbloqueada
+            });
+
+            using var req = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/json")
+            };
+            AplicarAuth(req);
+
+            using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+                return false;
+
+            var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            using var doc = JsonDocument.Parse(body);
+            var raiz = doc.RootElement;
+            if (raiz.ValueKind != JsonValueKind.Object)
+                return false;
+
+            string? configJson = null;
+            if (raiz.TryGetProperty("config", out var cfgEl) && cfgEl.ValueKind == JsonValueKind.Object)
+            {
+                configJson = cfgEl.GetRawText();
+                var parsed = LectorConfiguracion.LeerDesdeJson(configJson, "API PHP");
+                if (parsed.Advertencia is null)
+                {
+                    GuardarCacheSeguro(configJson);
+                    var huboCambios = !SonEquivalentes(ConfiguracionActual, parsed.Configuracion);
+                    ConfiguracionActual = parsed.Configuracion;
+                    if (huboCambios)
+                    {
+                        ConfiguracionActualizada?.Invoke(this, parsed.Configuracion);
+                    }
+                }
+            }
+
+            if (raiz.TryGetProperty("comando", out var cmdEl) && cmdEl.ValueKind == JsonValueKind.String)
+            {
+                var comando = (cmdEl.GetString() ?? "").Trim();
+                if (string.Equals(comando, "lanzar_alerta", StringComparison.OrdinalIgnoreCase))
+                {
+                    AlertaRemotaSolicitada?.Invoke(this, configJson);
+                }
+                else if (string.Equals(comando, "sincronizar", StringComparison.OrdinalIgnoreCase) && configJson is null)
+                {
+                    await SincronizarAsync(ct).ConfigureAwait(false);
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException or JsonException)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error en heartbeat con PHP: {ex.Message}");
+            return false;
+        }
+    }
+
+    public void IniciarHeartbeat(string? urlNotificacion, Func<bool> obtenerSesionDesbloqueada)
+    {
+        if (!_apiConfig.EstaHabilitada || _disposed)
+            return;
+
+        var periodo = TimeSpan.FromSeconds(Math.Clamp(_apiConfig.IntervaloHeartbeatSegundos, 5, 300));
+        _timerHeartbeat?.Dispose();
+        _timerHeartbeat = new System.Threading.Timer(
+            async _ =>
+            {
+                if (_disposed || Interlocked.Exchange(ref _heartbeatEnCurso, 1) == 1)
+                    return;
+
+                try
+                {
+                    await EnviarHeartbeatAsync(urlNotificacion, obtenerSesionDesbloqueada(), CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+                catch
+                {
+                    // El heartbeat nunca debe cerrar la aplicación
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref _heartbeatEnCurso, 0);
+                }
+            },
+            null,
+            TimeSpan.FromSeconds(1),
+            periodo);
+    }
+
     private void AplicarAuth(HttpRequestMessage req)
     {
+        req.Headers.TryAddWithoutValidation("ngrok-skip-browser-warning", "true");
         if (string.IsNullOrWhiteSpace(_apiConfig.ApiKey))
             return;
 
@@ -236,6 +348,7 @@ internal sealed class ClienteConfiguracionApi : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _timerHeartbeat?.Dispose();
         _timerRespaldo?.Dispose();
         _semaforo.Dispose();
         if (_propioHttp)

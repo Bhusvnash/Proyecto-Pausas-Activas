@@ -11,16 +11,18 @@ internal sealed record ConfiguracionApi(
     bool EscucharEnTodasLasInterfaces,
     string UrlNotificacionPublica,
     int IntervaloRespaldoSegundos,
-    int TimeoutSegundos)
+    int TimeoutSegundos,
+    int IntervaloHeartbeatSegundos = 10)
 {
     public static ConfiguracionApi PorDefecto { get; } = new(
         UrlBaseApi: "",
         ApiKey: "",
         PuertoEscuchaLocal: 5055,
-        EscucharEnTodasLasInterfaces: false,
+        EscucharEnTodasLasInterfaces: true,
         UrlNotificacionPublica: "",
         IntervaloRespaldoSegundos: 300,
-        TimeoutSegundos: 5);
+        TimeoutSegundos: 5,
+        IntervaloHeartbeatSegundos: 10);
 
     public bool EstaHabilitada =>
         !string.IsNullOrWhiteSpace(UrlBaseApi) &&
@@ -70,7 +72,8 @@ internal sealed record ConfiguracionApi(
             escucharEnTodasLasInterfaces = EscucharEnTodasLasInterfaces,
             urlNotificacionPublica = UrlNotificacionPublica,
             intervaloRespaldoSegundos = IntervaloRespaldoSegundos,
-            timeoutSegundos = TimeoutSegundos
+            timeoutSegundos = TimeoutSegundos,
+            intervaloHeartbeatSegundos = IntervaloHeartbeatSegundos
         };
 
         var json = JsonSerializer.Serialize(dto, new JsonSerializerOptions { WriteIndented = true });
@@ -101,7 +104,8 @@ internal sealed record ConfiguracionApi(
                 EscucharEnTodasLasInterfaces: LeerBool(raiz, "escucharEnTodasLasInterfaces", false),
                 UrlNotificacionPublica: LeerString(raiz, "urlNotificacionPublica", ""),
                 IntervaloRespaldoSegundos: LeerInt(raiz, "intervaloRespaldoSegundos", 300, 10, 86400),
-                TimeoutSegundos: LeerInt(raiz, "timeoutSegundos", 5, 1, 60));
+                TimeoutSegundos: LeerInt(raiz, "timeoutSegundos", 5, 1, 60),
+                IntervaloHeartbeatSegundos: LeerInt(raiz, "intervaloHeartbeatSegundos", 10, 5, 300));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

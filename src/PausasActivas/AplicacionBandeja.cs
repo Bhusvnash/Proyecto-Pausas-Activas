@@ -45,6 +45,7 @@ internal sealed class AplicacionBandeja : ApplicationContext
         if (_clienteApi is not null)
         {
             _clienteApi.ConfiguracionActualizada += AlActualizarConfiguracion;
+            _clienteApi.AlertaRemotaSolicitada += AlRecibirAlertaRemota;
         }
 
         _presentador.PosponerSolicitado += (_, _) =>
@@ -146,12 +147,17 @@ internal sealed class AplicacionBandeja : ApplicationContext
         var resSync = await _clienteApi.SincronizarAsync().ConfigureAwait(false);
         var registrado = false;
 
-        if (_servidorNotificaciones is not null && _servidorNotificaciones.PuertoActual > 0)
+        var urlNotif = _servidorNotificaciones is not null && _servidorNotificaciones.PuertoActual > 0
+            ? cfgApi.ResolverUrlNotificacion(_servidorNotificaciones.PuertoActual)
+            : "http://127.0.0.1:5055/api/notificar";
+
+        registrado = await _clienteApi.EnviarHeartbeatAsync(urlNotif, DetectorSesion.EstaDesbloqueada()).ConfigureAwait(false);
+        if (!registrado)
         {
-            var urlNotif = cfgApi.ResolverUrlNotificacion(_servidorNotificaciones.PuertoActual);
             registrado = await _clienteApi.RegistrarClienteAsync(urlNotif).ConfigureAwait(false);
-            _clienteApi.IniciarRespaldoPeriodico(urlNotif);
         }
+        _clienteApi.IniciarHeartbeat(urlNotif, DetectorSesion.EstaDesbloqueada);
+        _clienteApi.IniciarRespaldoPeriodico(urlNotif);
 
         if (resSync.Exito)
         {
@@ -230,6 +236,11 @@ internal sealed class AplicacionBandeja : ApplicationContext
         {
             return _config;
         }
+    }
+
+    private void AlRecibirAlertaRemota(object? sender, string? configJson)
+    {
+        _ = LanzarAlertaPruebaAsync(configJson);
     }
 
     private void AlActualizarConfiguracion(object? sender, ConfiguracionApp nueva)
@@ -323,6 +334,7 @@ internal sealed class AplicacionBandeja : ApplicationContext
         if (_clienteApi is not null)
         {
             _clienteApi.ConfiguracionActualizada -= AlActualizarConfiguracion;
+            _clienteApi.AlertaRemotaSolicitada -= AlRecibirAlertaRemota;
         }
         _ventanaEstado?.CerrarDefinitivo();
         _ventanaEstado?.Dispose();
