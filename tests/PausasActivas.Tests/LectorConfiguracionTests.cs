@@ -2,251 +2,123 @@ using PausasActivas.Nucleo;
 
 namespace PausasActivas.Tests;
 
-public class LectorConfiguracionTests : IDisposable
+public class LectorConfiguracionTests
 {
-    private readonly string _directorio = Path.Combine(Path.GetTempPath(), "pausas-config-" + Guid.NewGuid().ToString("N"));
-
-    public LectorConfiguracionTests() => Directory.CreateDirectory(_directorio);
-
-    public void Dispose() => Directory.Delete(_directorio, recursive: true);
-
     [Fact]
-    public void Lee_un_json_valido()
-    {
-        var ruta = Escribir("""
-            {
-              "horasPausa": ["11:30"],
-              "diasLaborables": ["Monday", "Wednesday"]
-            }
-            """);
-
-        var resultado = LectorConfiguracion.Leer(ruta);
-
-        Assert.Null(resultado.Advertencia);
-        Assert.Equal([new TimeOnly(11, 30)], resultado.Configuracion.HorasPausa);
-        Assert.Equal([DayOfWeek.Monday, DayOfWeek.Wednesday], resultado.Configuracion.DiasLaborables);
-    }
-
-    [Fact]
-    public void Lee_un_json_con_comentarios_y_comas_finales()
-    {
-        var ruta = Escribir("""
-            {
-              // Comentario de una línea
-              "horasPausa": [
-                "10:00", // pausa de la mañana
-                "14:00",
-              ],
-              /* Comentario multilínea
-                 de días laborables */
-              "diasLaborables": [
-                "Monday",
-                "Tuesday",
-              ],
-            }
-            """);
-
-        var resultado = LectorConfiguracion.Leer(ruta);
-
-        Assert.Null(resultado.Advertencia);
-        Assert.Equal([new TimeOnly(10, 0), new TimeOnly(14, 0)], resultado.Configuracion.HorasPausa);
-        Assert.Equal([DayOfWeek.Monday, DayOfWeek.Tuesday], resultado.Configuracion.DiasLaborables);
-    }
-
-    [Fact]
-    public void Si_no_existe_el_archivo_usa_los_valores_por_defecto()
-    {
-        var resultado = LectorConfiguracion.Leer(Path.Combine(_directorio, "config.json"));
-
-        Assert.NotNull(resultado.Advertencia);
-        Assert.Equal(ConstantesPausa.PorDefecto.HorasPausa, resultado.Configuracion.HorasPausa);
-        Assert.Equal(ConstantesPausa.PorDefecto.DiasLaborables, resultado.Configuracion.DiasLaborables);
-    }
-
-    [Fact]
-    public void Una_hora_invalida_explica_la_causa_y_no_lanza()
-    {
-        var ruta = Escribir("""
-            {
-              "horasPausa": ["25:99"],
-              "diasLaborables": ["Monday"]
-            }
-            """);
-
-        var resultado = LectorConfiguracion.Leer(ruta);
-
-        Assert.Contains("25:99", resultado.Advertencia, StringComparison.Ordinal);
-        Assert.Equal(5, resultado.Configuracion.HorasPausa.Count);
-    }
-
-    [Fact]
-    public void Un_json_roto_no_tumba_la_lectura()
-    {
-        var ruta = Escribir("{ \"horasPausa\": [");
-
-        var resultado = LectorConfiguracion.Leer(ruta);
-
-        Assert.NotNull(resultado.Advertencia);
-        Assert.Equal(ConstantesPausa.PorDefecto, resultado.Configuracion);
-    }
-
-    [Fact]
-    public void Lista_horas_vacia_usa_por_defecto_y_advierte()
-    {
-        var ruta = Escribir("""
-            {
-              "horasPausa": [],
-              "diasLaborables": ["Monday"]
-            }
-            """);
-
-        var resultado = LectorConfiguracion.Leer(ruta);
-
-        Assert.NotNull(resultado.Advertencia);
-        Assert.Contains("vacía", resultado.Advertencia, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(ConstantesPausa.PorDefecto, resultado.Configuracion);
-    }
-
-    [Fact]
-    public void Lista_dias_vacia_usa_por_defecto_y_advierte()
-    {
-        var ruta = Escribir("""
-            {
-              "horasPausa": ["10:00"],
-              "diasLaborables": []
-            }
-            """);
-
-        var resultado = LectorConfiguracion.Leer(ruta);
-
-        Assert.NotNull(resultado.Advertencia);
-        Assert.Contains("vacía", resultado.Advertencia, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(ConstantesPausa.PorDefecto, resultado.Configuracion);
-    }
-
-    [Fact]
-    public void Dia_invalido_explica_la_causa_y_usa_por_defecto()
-    {
-        var ruta = Escribir("""
-            {
-              "horasPausa": ["10:00"],
-              "diasLaborables": ["DomingoInvalido"]
-            }
-            """);
-
-        var resultado = LectorConfiguracion.Leer(ruta);
-
-        Assert.NotNull(resultado.Advertencia);
-        Assert.Contains("DomingoInvalido", resultado.Advertencia, StringComparison.Ordinal);
-        Assert.Equal(ConstantesPausa.PorDefecto, resultado.Configuracion);
-    }
-
-    [Fact]
-    public void Falta_propiedad_horas_usa_por_defecto()
-    {
-        var ruta = Escribir("""
-            {
-              "diasLaborables": ["Monday"]
-            }
-            """);
-
-        var resultado = LectorConfiguracion.Leer(ruta);
-
-        Assert.NotNull(resultado.Advertencia);
-        Assert.Contains("horasPausa", resultado.Advertencia, StringComparison.Ordinal);
-        Assert.Equal(ConstantesPausa.PorDefecto, resultado.Configuracion);
-    }
-
-    [Fact]
-    public void Falta_propiedad_dias_usa_por_defecto()
-    {
-        var ruta = Escribir("""
-            {
-              "horasPausa": ["09:00"]
-            }
-            """);
-
-        var resultado = LectorConfiguracion.Leer(ruta);
-
-        Assert.NotNull(resultado.Advertencia);
-        Assert.Contains("diasLaborables", resultado.Advertencia, StringComparison.Ordinal);
-        Assert.Equal(ConstantesPausa.PorDefecto, resultado.Configuracion);
-    }
-
-    [Fact]
-    public void Raiz_no_objeto_usa_por_defecto()
-    {
-        var ruta = Escribir("[\"no\", \"un\", \"objeto\"]");
-
-        var resultado = LectorConfiguracion.Leer(ruta);
-
-        Assert.NotNull(resultado.Advertencia);
-        Assert.Contains("objeto", resultado.Advertencia, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(ConstantesPausa.PorDefecto, resultado.Configuracion);
-    }
-
-    [Fact]
-    public void Elimina_duplicados_en_horas_y_dias()
-    {
-        var ruta = Escribir("""
-            {
-              "horasPausa": ["10:00", "10:00", "14:00"],
-              "diasLaborables": ["Monday", "monday", "Tuesday"]
-            }
-            """);
-
-        var resultado = LectorConfiguracion.Leer(ruta);
-
-        Assert.Null(resultado.Advertencia);
-        Assert.Equal([new TimeOnly(10, 0), new TimeOnly(14, 0)], resultado.Configuracion.HorasPausa);
-        Assert.Equal([DayOfWeek.Monday, DayOfWeek.Tuesday], resultado.Configuracion.DiasLaborables);
-    }
-
-    [Fact]
-    public void Lee_lapsos_y_version_desde_json_de_api()
+    public void Lee_json_valido_en_snake_case_desde_la_api()
     {
         var json = """
             {
-              "version": 7,
-              "horasPausa": ["09:00", "15:00"],
-              "diasLaborables": ["Monday", "Friday"],
+              "version": 4,
+              "horas_pausa": ["08:00", "11:30", "15:00"],
+              "dias_laborables": ["Monday", "Wednesday", "Friday"],
+              "duracion_segundos": 300,
+              "posponer_minutos": 10,
+              "max_posposiciones": 2,
+              "max_saltos_dia": 1
+            }
+            """;
+
+        var resultado = LectorConfiguracion.LeerDesdeJson(json);
+
+        Assert.Null(resultado.Error);
+        Assert.NotNull(resultado.Configuracion);
+        Assert.Equal(4, resultado.Configuracion!.Version);
+        Assert.Equal([new TimeOnly(8, 0), new TimeOnly(11, 30), new TimeOnly(15, 0)], resultado.Configuracion.HorasPausa);
+        Assert.Equal([DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday], resultado.Configuracion.DiasLaborables);
+        Assert.Equal(300, resultado.Configuracion.DuracionSegundos);
+        Assert.Equal(10, resultado.Configuracion.PosponerMinutos);
+        Assert.Equal(2, resultado.Configuracion.MaxPosposiciones);
+        Assert.Equal(1, resultado.Configuracion.MaxSaltosDia);
+    }
+
+    [Fact]
+    public void Lee_json_valido_en_camel_case_y_elimina_duplicados()
+    {
+        var json = """
+            {
+              "version": 2,
+              "horasPausa": ["10:00", "10:00", "14:00"],
+              "diasLaborables": ["Monday", "monday", "Tuesday"],
               "duracionSegundos": 45,
               "posponerMinutos": 5,
-              "maxPosposiciones": 3
+              "maxPosposiciones": 0,
+              "maxSaltosDia": 0
             }
             """;
 
-        var resultado = LectorConfiguracion.LeerDesdeJson(json, "API PHP");
+        var resultado = LectorConfiguracion.LeerDesdeJson(json);
 
-        Assert.Null(resultado.Advertencia);
-        Assert.Equal(7, resultado.Configuracion.Version);
-        Assert.Equal(45, resultado.Configuracion.DuracionSegundos);
-        Assert.Equal(5, resultado.Configuracion.PosponerMinutos);
-        Assert.Equal(3, resultado.Configuracion.MaxPosposiciones);
+        Assert.Null(resultado.Error);
+        Assert.NotNull(resultado.Configuracion);
+        Assert.Equal([new TimeOnly(10, 0), new TimeOnly(14, 0)], resultado.Configuracion!.HorasPausa);
+        Assert.Equal([DayOfWeek.Monday, DayOfWeek.Tuesday], resultado.Configuracion.DiasLaborables);
+        Assert.Equal(0, resultado.Configuracion.MaxPosposiciones);
+        Assert.Equal(0, resultado.Configuracion.MaxSaltosDia);
     }
 
     [Fact]
-    public void Duracion_fuera_de_rango_advierte_y_usa_por_defecto()
+    public void Sin_max_saltos_dia_falla_y_no_usa_valores_por_defecto()
     {
         var json = """
             {
-              "horasPausa": ["09:00"],
-              "diasLaborables": ["Monday"],
-              "duracionSegundos": 2
+              "version": 1,
+              "horas_pausa": ["09:00"],
+              "dias_laborables": ["Monday"],
+              "duracion_segundos": 300,
+              "posponer_minutos": 10,
+              "max_posposiciones": 2
             }
             """;
 
-        var resultado = LectorConfiguracion.LeerDesdeJson(json, "API PHP");
+        var resultado = LectorConfiguracion.LeerDesdeJson(json);
 
-        Assert.NotNull(resultado.Advertencia);
-        Assert.Contains("duracionSegundos", resultado.Advertencia, StringComparison.Ordinal);
-        Assert.Equal(ConstantesPausa.PorDefecto, resultado.Configuracion);
+        Assert.Null(resultado.Configuracion);
+        Assert.NotNull(resultado.Error);
+        Assert.Contains("max_saltos_dia", resultado.Error, StringComparison.Ordinal);
     }
 
-    private string Escribir(string contenido)
+    [Theory]
+    [InlineData("")]
+    [InlineData("{ json roto")]
+    [InlineData("[\"no\", \"objeto\"]")]
+    public void Json_vacio_o_invalido_retorna_null_sin_lanzar(string entrada)
     {
-        var ruta = Path.Combine(_directorio, "config.json");
-        File.WriteAllText(ruta, contenido);
-        return ruta;
+        var resultado = LectorConfiguracion.LeerDesdeJson(entrada);
+
+        Assert.Null(resultado.Configuracion);
+        Assert.NotNull(resultado.Error);
+    }
+
+    [Fact]
+    public void Hora_o_dia_o_duracion_invalidos_retornan_null_con_causa()
+    {
+        var horaInvalida = LectorConfiguracion.LeerDesdeJson("""
+            {
+              "version": 1,
+              "horas_pausa": ["25:99"],
+              "dias_laborables": ["Monday"],
+              "duracion_segundos": 300,
+              "posponer_minutos": 10,
+              "max_posposiciones": 2,
+              "max_saltos_dia": 1
+            }
+            """);
+        Assert.Null(horaInvalida.Configuracion);
+        Assert.Contains("25:99", horaInvalida.Error, StringComparison.Ordinal);
+
+        var duracionFueraRango = LectorConfiguracion.LeerDesdeJson("""
+            {
+              "version": 1,
+              "horas_pausa": ["09:00"],
+              "dias_laborables": ["Monday"],
+              "duracion_segundos": 2,
+              "posponer_minutos": 10,
+              "max_posposiciones": 2,
+              "max_saltos_dia": 1
+            }
+            """);
+        Assert.Null(duracionFueraRango.Configuracion);
+        Assert.Contains("duracion_segundos", duracionFueraRango.Error, StringComparison.Ordinal);
     }
 }

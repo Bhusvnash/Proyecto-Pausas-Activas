@@ -94,4 +94,28 @@ public class AlmacenEstadoTests : IDisposable
                 Directory.Delete(subdirectorio, recursive: true);
         }
     }
+
+    [Fact]
+    public void Conteo_diario_de_saltos_persiste_se_adapta_a_nuevo_maximo_y_reinicia_al_cambiar_dia()
+    {
+        var hoy = new DateOnly(2026, 12, 9);
+        var estado = AlmacenEstado.Cargar(_ruta);
+
+        Assert.Equal(2, estado.ObtenerSaltosRestantes(hoy, maxSaltosDia: 2));
+        Assert.Equal(1, estado.RegistrarSalto(hoy, maxSaltosDia: 2));
+
+        // Recarga desde disco el mismo día: conserva 1 salto usado
+        var recargado = AlmacenEstado.Cargar(_ruta);
+        Assert.Equal(1, recargado.ObtenerSaltosUsados(hoy));
+        Assert.Equal(1, recargado.ObtenerSaltosRestantes(hoy, maxSaltosDia: 2));
+
+        // RF-ESC-08: si max_saltos_dia cambia durante el día a 1, quedan 0; si sube a 4, quedan 3
+        Assert.Equal(0, recargado.ObtenerSaltosRestantes(hoy, maxSaltosDia: 1));
+        Assert.Equal(3, recargado.ObtenerSaltosRestantes(hoy, maxSaltosDia: 4));
+
+        // P-13: al pasar a medianoche del día siguiente, se reinicia a 0 usados
+        var manana = hoy.AddDays(1);
+        Assert.Equal(0, recargado.ObtenerSaltosUsados(manana));
+        Assert.Equal(2, recargado.ObtenerSaltosRestantes(manana, maxSaltosDia: 2));
+    }
 }
