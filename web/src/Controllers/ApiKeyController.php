@@ -22,9 +22,12 @@ final class ApiKeyController
     public function index(Request $request): void
     {
         $user = $this->auth->authenticate($request, Rol::Root, Rol::Administrador);
+        $reqEmpresaId = isset($request->query['empresa_id']) && is_numeric($request->query['empresa_id'])
+            ? (int) $request->query['empresa_id']
+            : null;
         $empresaId = $user->rol === Rol::Root
-            ? (isset($request->query['empresa_id']) && is_numeric($request->query['empresa_id']) ? (int) $request->query['empresa_id'] : null)
-            : $user->empresaId;
+            ? $reqEmpresaId
+            : $this->auth->resolveEmpresaId($user, $reqEmpresaId);
 
         JsonResponse::ok(['tokens' => $this->apiKeys->list($empresaId)], 200, $this->corsOrigin);
     }

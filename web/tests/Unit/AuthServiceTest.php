@@ -154,4 +154,64 @@ final class AuthServiceTest extends TestCase
 
         $service->logout(new Request('POST', '/api/auth/logout', ['authorization' => 'Bearer my-session-token'], [], []));
     }
+
+    public function testAuthenticateRejectsDisallowedRoleWith403(): void
+    {
+        $sesiones = $this->createMock(SesionRepository::class);
+        $sesiones->method('findActiveUserByTokenHash')->willReturn([
+            'id' => 3,
+            'empresa_id' => 1,
+            'nombre_completo' => 'Empleado Demo',
+            'username' => 'emp_demo',
+            'rol' => 'empleado',
+        ]);
+
+        $service = new AuthService(
+            $this->createMock(UsuarioRepository::class),
+            $sesiones,
+        );
+
+        try {
+            $service->authenticate(
+                new Request('GET', '/api/empresas', ['authorization' => 'Bearer valid-token'], [], []),
+                Rol::Root,
+            );
+            $this->fail('Se esperaba HttpException 403.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->statusCode);
+        }
+    }
+
+    public function testResolveEmpresaIdRequiresEmpresaIdForRoot(): void
+    {
+        $service = new AuthService(
+            $this->createMock(UsuarioRepository::class),
+            $this->createMock(SesionRepository::class),
+        );
+
+        $root = new AuthUser(1, null, Rol::Root, 'Root', 'root');
+
+        try {
+            $service->resolveEmpresaId($root, null);
+            $this->fail('Se esperaba ValidationException 422.');
+        } catch (ValidationException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertArrayHasKey('empresa_id', $e->errors);
+        }
+    }
+
+    public function testResolveEmpresaIdAllowsOwnEmpresaForEmpleadoAndAnyForRoot(): void
+    {
+        $service = new AuthService(
+            $this->createMock(UsuarioRepository::class),
+            $this->createMock(SesionRepository::class),
+        );
+
+        $root = new AuthUser(1, null, Rol::Root, 'Root', 'root');
+        $empleado = new AuthUser(3, 5, Rol::Empleado, 'Empleado', 'emp');
+
+        $this->assertSame(9, $service->resolveEmpresaId($root, 9));
+        $this->assertSame(5, $service->resolveEmpresaId($empleado, null));
+        $this->assertSame(5, $service->resolveEmpresaId($empleado, 5));
+    }
 }
