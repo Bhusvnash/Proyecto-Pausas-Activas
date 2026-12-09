@@ -11,6 +11,7 @@
 --   4. dispositivos           -> PCs registrados con un token (lleva el conteo real)
 --   5. configuraciones_pausa  -> Horarios, lapsos, saltos permitidos y pantalla completa
 --   6. notificaciones_alertas -> Notificaciones y alertas enviadas por empresa
+--   8. eventos_pausa          -> Resultado de cada pausa por PC (base de estadísticas)
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS pausas_activas_sst
@@ -209,6 +210,42 @@ CREATE TABLE IF NOT EXISTS entregas_notificaciones_alarmas (
     CONSTRAINT fk_entrega_dispositivo
         FOREIGN KEY (dispositivo_id) REFERENCES dispositivos(id)
         ON DELETE CASCADE
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 8. TABLA OPERATIVA: eventos_pausa
+-- Una fila por cada pausa (programada o forzada) con su resultado final,
+-- reportada por PausasActivas.exe. Es la base del dashboard de estadísticas.
+-- dispositivo_id queda en NULL si el PC se desvincula (liberar cupo borra la
+-- fila de dispositivos); nombre_equipo conserva el historial legible.
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS eventos_pausa (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    empresa_id INT UNSIGNED NOT NULL,
+    dispositivo_id INT UNSIGNED NULL COMMENT 'NULL si el PC fue desvinculado después del evento',
+    nombre_equipo VARCHAR(120) NOT NULL COMMENT 'Copia del nombre del PC al momento del evento',
+    evento_uuid CHAR(36) NOT NULL UNIQUE COMMENT 'Generado por el .exe; evita duplicados al reenviar eventos guardados sin conexión',
+    origen ENUM('programada', 'forzada') NOT NULL,
+    resultado ENUM('cumplida', 'saltada', 'perdida') NOT NULL COMMENT 'perdida = no se mostró o no se completó (sesión bloqueada, equipo suspendido o app cerrada)',
+    hora_programada DATETIME NOT NULL COMMENT 'Hora en que debía iniciar la pausa (hora del PC); en forzadas, hora en que se recibió el comando',
+    mostrada_en DATETIME NULL COMMENT 'Primera vez que se mostró la ventana de pausa',
+    finalizada_en DATETIME NULL COMMENT 'Momento en que pulsó Terminé o Saltar',
+    posposiciones_usadas TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    saltos_restantes_dia TINYINT UNSIGNED NULL COMMENT 'Saltos que le quedaban en el día al cerrar la pausa',
+    duracion_configurada_segundos INT UNSIGNED NOT NULL,
+    version_config INT UNSIGNED NOT NULL COMMENT 'Versión de configuración con la que se ejecutó la pausa',
+    sin_conexion TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = se ejecutó con la configuración guardada en caché (sin acceso a la API)',
+    recibido_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Momento en que la API recibió el evento',
+    KEY idx_eventos_empresa_fecha (empresa_id, hora_programada),
+    KEY idx_eventos_dispositivo_fecha (dispositivo_id, hora_programada),
+    CONSTRAINT fk_eventos_empresa
+        FOREIGN KEY (empresa_id) REFERENCES empresas(id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_eventos_dispositivo
+        FOREIGN KEY (dispositivo_id) REFERENCES dispositivos(id)
+        ON DELETE SET NULL
         ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
