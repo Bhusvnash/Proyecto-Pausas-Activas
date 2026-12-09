@@ -266,4 +266,41 @@ final class DispositivoServiceTest extends TestCase
         $this->assertSame([], $res['mensajes']);
         $this->assertNull($res['comando_pendiente']);
     }
+
+    public function testReleaseDeviceDeletesDeviceFromOwnEmpresa(): void
+    {
+        $dispRepo = $this->createMock(DispositivoRepository::class);
+        $dispRepo->method('findById')->with(15)->willReturn(['id' => 15, 'empresa_id' => 4]);
+        $dispRepo->expects($this->once())->method('deleteById')->with(15);
+
+        $service = new DispositivoService(
+            $this->createMock(ApiKeyRepository::class),
+            $dispRepo,
+            $this->createMock(ConfiguracionRepository::class),
+            $this->createMock(MensajeRepository::class),
+        );
+
+        $service->releaseDevice(4, 15);
+    }
+
+    public function testReleaseDeviceRejectsOtherEmpresaWith404(): void
+    {
+        $dispRepo = $this->createMock(DispositivoRepository::class);
+        $dispRepo->method('findById')->with(15)->willReturn(['id' => 15, 'empresa_id' => 9]);
+        $dispRepo->expects($this->never())->method('deleteById');
+
+        $service = new DispositivoService(
+            $this->createMock(ApiKeyRepository::class),
+            $dispRepo,
+            $this->createMock(ConfiguracionRepository::class),
+            $this->createMock(MensajeRepository::class),
+        );
+
+        try {
+            $service->releaseDevice(4, 15);
+            $this->fail('Debió rechazar con 404.');
+        } catch (HttpException $e) {
+            $this->assertSame(404, $e->statusCode);
+        }
+    }
 }
