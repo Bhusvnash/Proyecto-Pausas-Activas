@@ -184,4 +184,86 @@ final class DispositivoServiceTest extends TestCase
             $this->assertSame('Servicio suspendido', $e->getMessage());
         }
     }
+
+    public function testHeartbeatReturnsChangedConfigMessagesAndClearsComando(): void
+    {
+        $apiKeyRepo = $this->createMock(ApiKeyRepository::class);
+        $apiKeyRepo->method('findByTokenKey')->willReturn([
+            'id' => 1,
+            'empresa_id' => 4,
+            'estado' => 'activo',
+            'expira_en' => null,
+            'servicio_activo' => 1,
+        ]);
+
+        $dispRepo = $this->createMock(DispositivoRepository::class);
+        $dispRepo->method('findByTokenAndHuella')->with(1, 'HW-01')->willReturn([
+            'id' => 20,
+            'empresa_id' => 4,
+            'activo' => 1,
+            'comando_pendiente' => 'pausa_forzada',
+        ]);
+        $dispRepo->expects($this->once())->method('updateHeartbeat')->with(20, '10.0.0.2', 5, true);
+        $dispRepo->expects($this->once())->method('clearComandoPendiente')->with(20);
+
+        $configRepo = $this->createMock(ConfiguracionRepository::class);
+        $configRepo->method('findEffectiveForDevice')->with(4, 20)->willReturn([
+            'id' => 9,
+            'version' => 1,
+            'duracion_segundos' => 120,
+        ]);
+
+        $mensajeRepo = $this->createMock(MensajeRepository::class);
+        $mensajeRepo->method('findDueForDevice')->with(20)->willReturn([['entrega_id' => 3, 'titulo' => 'Aviso']]);
+
+        $service = new DispositivoService($apiKeyRepo, $dispRepo, $configRepo, $mensajeRepo);
+        $res = $service->heartbeat('tok_demo', [
+            'huella_dispositivo' => 'HW-01',
+            'ip_local' => '10.0.0.2',
+            'version_config_reportada' => 5,
+            'sesion_desbloqueada' => true,
+        ]);
+
+        $this->assertNotNull($res['configuracion']);
+        $this->assertSame(1, $res['configuracion']['version']);
+        $this->assertCount(1, $res['mensajes']);
+        $this->assertSame('pausa_forzada', $res['comando_pendiente']);
+    }
+
+    public function testHeartbeatOmitsConfigWhenVersionMatches(): void
+    {
+        $apiKeyRepo = $this->createMock(ApiKeyRepository::class);
+        $apiKeyRepo->method('findByTokenKey')->willReturn([
+            'id' => 1,
+            'empresa_id' => 4,
+            'estado' => 'activo',
+            'expira_en' => null,
+            'servicio_activo' => 1,
+        ]);
+
+        $dispRepo = $this->createMock(DispositivoRepository::class);
+        $dispRepo->method('findByTokenAndHuella')->with(1, 'HW-01')->willReturn([
+            'id' => 20,
+            'empresa_id' => 4,
+            'activo' => 1,
+            'comando_pendiente' => null,
+        ]);
+        $dispRepo->expects($this->never())->method('clearComandoPendiente');
+
+        $configRepo = $this->createMock(ConfiguracionRepository::class);
+        $configRepo->method('findEffectiveForDevice')->with(4, 20)->willReturn(['id' => 9, 'version' => 3]);
+
+        $mensajeRepo = $this->createMock(MensajeRepository::class);
+        $mensajeRepo->method('findDueForDevice')->with(20)->willReturn([]);
+
+        $service = new DispositivoService($apiKeyRepo, $dispRepo, $configRepo, $mensajeRepo);
+        $res = $service->heartbeat('tok_demo', [
+            'huella_dispositivo' => 'HW-01',
+            'version_config_reportada' => 3,
+        ]);
+
+        $this->assertNull($res['configuracion']);
+        $this->assertSame([], $res['mensajes']);
+        $this->assertNull($res['comando_pendiente']);
+    }
 }
