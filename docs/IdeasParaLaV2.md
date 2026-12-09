@@ -47,18 +47,21 @@ Este documento define las ideas principales, reglas de negocio, requerimientos f
 
 ---
 
-## 2. Modo Estricto en el Aplicativo de Escritorio (Bloqueo de Salida en Pausa Activa)
+## 2. Pausa Activa Obligatoria en el Aplicativo (Sin Opción de Saltar y en Pantalla Completa)
 
-Para garantizar el cumplimiento real de las pausas activas de SST en los puestos de trabajo, el servicio/aplicativo de escritorio (`PausasActivas.exe`) implementará un **modo de cumplimiento obligatorio**:
+> **Regla clave de cumplimiento SST:** En el aplicativo de escritorio (`PausasActivas.exe`), **la pausa activa NO se puede saltar** y debe mostrarse en **pantalla completa** para que las personas **no puedan ignorarla**, minimizarla ni seguir trabajando detrás de la ventana.
 
-* **Pantalla completa sin controles de cierre:** al activarse una pausa, la ventana cubrirá el **100 % de la pantalla (`Full Screen`)**, sin barra de título, sin botón `X` de cierre y **eliminando el botón "Saltar"**.
-* **Inhabilitación de evasión del usuario:**
-  * Bloqueo de cierre por teclado (`Alt + F4`, `Esc`) mientras el contador esté activo.
-  * Ventana forzada siempre al frente (`TopMost`) impidiendo interactuar con otras aplicaciones de fondo mientras dura la pausa.
-  * Deshabilitación de la opción **"Salir"** en el icono de la bandeja del sistema mientras exista una pausa activa en curso (o restricción de cierre manual del servicio para usuarios estándar).
-* **Únicas opciones permitidas al trabajador:**
-  1. **Posponer:** únicamente visible y habilitado si la configuración de su empresa permite posposiciones (`max_posposiciones > 0`) y aún le quedan intentos disponibles. Si agotó los intentos (o el máximo es `0`), el botón queda deshabilitado.
-  2. **Cumplir con la pausa activa:** esperar y realizar los ejercicios guiados (con cambio de imagen cada minuto) hasta que el contador llegue a **`00:00`**, momento en el que suena el aviso de finalización y se habilita el botón **"Terminé"** para desbloquear la pantalla.
+* **Prohibido saltar la pausa:** se elimina por completo el botón **"Saltar"** y cualquier mecanismo para omitir la pausa activa.
+* **Pantalla completa imposible de ignorar (`Full Screen`):**
+  * Al dispararse la pausa, la ventana ocupa el **100 % de la pantalla** (incluyendo cubrir la barra de tareas de Windows, sin bordes, sin botón de minimizar y sin botón `X` de cierre).
+  * Permanece bloqueada siempre al frente (`TopMost`) y recupera el foco automáticamente si alguna aplicación intenta superponerse, evitando que el trabajador cambie de ventana o continúe usando otros programas mientras corre el tiempo de descanso.
+  * Si el equipo cuenta con varios monitores, se oscurecen/cubren las pantallas secundarias para impedir que la persona mueva su trabajo a otro monitor e ignore la pausa.
+* **Bloqueo de evasión del usuario:**
+  * Se inhabilitan atajos de cierre de ventana como `Alt + F4` y `Esc` mientras el contador esté en marcha.
+  * Se deshabilita la opción **"Salir"** del icono en la bandeja del sistema durante la pausa activa para evitar que cierren el aplicativo.
+* **Únicas acciones posibles durante la pausa:**
+  1. **Posponer (si está permitido):** solo disponible mientras queden posposiciones autorizadas por la empresa (`max_posposiciones > 0`). Si no quedan intentos (o el límite configurado es `0`), tampoco podrá posponer.
+  2. **Cumplir con la pausa completa:** realizar los ejercicios en pantalla (con avance de imagen cada minuto) hasta que el contador llegue a **`00:00`**, momento en el que suena la alerta final y aparece el botón **"Terminé"** para liberar el computador.
 
 ---
 
@@ -73,7 +76,8 @@ Para garantizar el cumplimiento real de las pausas activas de SST en los puestos
 | **RF-05** | **Panel Web con Sidebar Dinámico por Rol** | Incorporar un menú lateral (`sidebar`) que adapte sus vistas según el rol autenticado:<br>• **Root:** *Empresas*, *Tokens y Cupos*, *Usuarios Administradores*.<br>• **Administrador:** *Horarios de Pausas*, *Panel de Control y Equipos (cupo del token)*, *Notificaciones y Alertas*, *Empleados*.<br>• **Empleado:** *Horarios de Pausas*, *Notificaciones*. |
 | **RF-06** | **Configuración Global e Individual de Horarios** | Permitir configurar franjas horarias, días laborables, duración de la pausa y reglas de posposición a nivel global de la empresa ("Guardar y aplicar a todos") o sobrescribir el horario para un computador específico. |
 | **RF-07** | **Despacho Individual y Masivo (Pausas, Notificaciones y Alertas)** | Permitir enviar notificaciones (Administrador y Empleado) y lanzar pausas forzadas o alertas críticas (solo Administrador) hacia un computador específico o hacia todos los computadores conectados de la empresa mediante modal con título, descripción e imagen por URL. |
-| **RF-08** | **Pausa Activa Obligatoria a Pantalla Completa** | Mostrar la pausa en `PausasActivas.exe` a pantalla completa, sin botón *Saltar*, bloqueando `Alt+F4` y cierre desde bandeja durante la pausa, permitiendo únicamente **Posponer** (si quedan intentos) o **Cumplir la pausa** hasta `00:00`. |
+| **RF-08** | **Eliminación de Salto de Pausa** | En el aplicativo `PausasActivas.exe`, eliminar por completo la opción **"Saltar"**, inhabilitar `Alt + F4` / `Esc` y bloquear la opción *"Salir"* de la bandeja durante la pausa, de manera que el trabajador **no pueda omitir la pausa** y solo pueda posponerla (si tiene intentos disponibles) o cumplirla hasta que el contador llegue a `00:00`. |
+| **RF-09** | **Pantalla Completa Anti-Ignorar** | Presentar la pausa activa en **pantalla completa real** cubriendo el 100 % del escritorio (incluida la barra de tareas y pantallas secundarias si existen) y manteniéndose forzada en primer plano (`TopMost`) con retención de foco, impidiendo minimizarla, moverla o seguir trabajando en segundo plano para **evitar que las personas la ignoren**. |
 
 ---
 
