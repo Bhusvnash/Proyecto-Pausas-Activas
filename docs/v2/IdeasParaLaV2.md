@@ -65,30 +65,149 @@ Este documento define las ideas principales, reglas de negocio, arquitectura web
 
 ---
 
-## 3. Arquitectura Web Desacoplada: Frontend en React + PHP como API REST
+## 3. Arquitectura Web Desacoplada: Separación entre React (JS) y PHP (API)
 
-En la Versión 2.0 el apartado web deja de renderizar vistas HTML desde PHP y se separa en dos capas independientes:
+En la Versión 2.0 el apartado web deja de renderizar vistas HTML desde PHP y divide estrictamente las responsabilidades entre el **Frontend en React (JavaScript)** y el **Backend en PHP**:
 
 ```mermaid
 flowchart LR
-    React["Frontend Web (React SPA)\nPanel Root / Admin / Empleado"] <-->|"JSON REST (HTTPS + Auth)"| PHP["Backend API REST (PHP 8.x)\nSin vistas HTML"]
-    App["Aplicativo Escritorio\n(PausasActivas.exe)"] <-->|"JSON REST (X-Api-Key)"| PHP
-    PHP <-->|"PDO / SQL"| MySQL[("Base de Datos MySQL\npausas_activas_sst")]
+    React["Frontend React + JS\n(Lógica UI, armado JSON y peticiones)"] <-->|"HTTP JSON (Bearer Token)"| PHP["Backend API PHP 8.x\n(Comprobaciones, seguridad y comunicaciones)"]
+    PHP <-->|"PDO / SQL"| MySQL[("MySQL\npausas_activas_sst")]
+    App["Aplicativo Escritorio\n(PausasActivas.exe)"] <-->|"Heartbeat / Pull JSON (X-Api-Key)"| PHP
 ```
 
-* **Frontend en React (SPA — Single Page Application):**
-  * Toda la interfaz de usuario se migra a **React** (con enrutamiento protegido por rol para `Root`, `Administrador` y `Empleado`).
-  * Incluye el `sidebar` dinámico, gestión de empresas y cupos de tokens, tarjetas en tiempo real de computadores conectados, configurador interactivo de horarios y modales para crear/enviar notificaciones y alertas.
-  * Consume exclusivamente endpoints JSON expuestos por el backend PHP (autenticación mediante token Bearer / JWT o sesión segura con CORS configurado).
-* **Backend en PHP exclusivamente como API REST (`/api/...`):**
-  * Se eliminan las páginas HTML en PHP (`index.php`, `login.php`); **PHP actúa únicamente como servidor de API** que recibe y responde **JSON**.
-  * Centraliza toda la seguridad y reglas de negocio conectadas a **MySQL** (`PDO`):
-    * Endpoints para el panel **React**: autenticación (`/api/auth/login`), gestión de empresas y tokens (`Root`), gestión de horarios, dispositivos, usuarios y envío de notificaciones/alertas (`Administrador` y `Empleado`).
-    * Endpoints para el aplicativo **`.exe`**: validación de token y cupo (`max_dispositivos` y estado de servicio), descarga de configuración y *heartbeat* / cola de comandos.
+### 3.1 Responsabilidades del Frontend (React + JavaScript)
+React concentra **toda la lógica de interacción, preparación de datos y gestión de peticiones**:
+* **Procesamiento de lógica en cliente (JS):**
+  * Control de estado de formularios, validaciones previas (campos requeridos, formato de horarios, tamaño/URL de imágenes) y **vista previa en vivo** de cómo se verá la notificación o la alarma con la imagen y el texto escritos por el administrador antes de enviarla.
+  * Selección, filtrado y agrupación de computadores destino (1 equipo, varios seleccionados o todos los conectados de la empresa) y cálculo visual del cupo del token (`registrados / máximo`).
+  * Enrutamiento protegido por rol (`Root`, `Administrador`, `Empleado`) mostrando u ocultando vistas y acciones en el `sidebar`.
+* **Gestión de peticiones HTTP (`apiClient.js`):**
+  * Arma los objetos JSON estandarizados (horarios, notificaciones, alarmas), adjunta automáticamente el token de sesión en cabeceras (`Authorization: Bearer <token>`), envía peticiones asíncronas (`GET`, `POST`, `PUT`, `DELETE`) hacia PHP y procesa los códigos de respuesta (`200`, `401`, `403`, `422`) para actualizar la interfaz sin recargar la página.
+
+### 3.2 Responsabilidades del Backend (PHP como API de Comunicaciones y Comprobaciones)
+PHP actúa **únicamente como capa de comprobación, seguridad, persistencia y puente de comunicación** (sin generar HTML):
+* **Comprobaciones obligatorias en cada petición:**
+  1. **Autenticación y Rol:** verifica que el token de sesión de React sea válido y que el rol tenga permiso para la acción solicitada (ej. solo `Administrador` o `Root` pueden disparar una **Alarma**; `Root` gestiona cupos y corte de servicio).
+  2. **Estado del Servicio y Token (`API Key`):** comprueba en MySQL que la empresa tenga `servicio_activo = 1`, que el token esté `activo` (no suspendido ni expirado) y que el conteo de equipos no exceda `max_dispositivos`.
+  3. **Aislamiento Multi-Empresa y Sanitización:** garantiza que un administrador solo consulte o envíe mensajes a dispositivos de su propio `empresa_id`, validando tipos y rangos del JSON recibido.
+* **Comunicaciones con los computadores (`PausasActivas.exe`):**
+  * Registra la notificación o alarma en MySQL, la encola para los dispositivos destino seleccionados y la entrega a cada computador cuando realiza su *heartbeat* periódico (o mediante aviso directo en red local), registrando qué equipos ya recibieron/confirmaron el mensaje.
+
+### 3.3 Flujo de Comunicación (React ↔ PHP ↔ Aplicativo `.exe`)
+
+```mermaid
+sequenceDiagram
+    participant Admin as Administrador (React + JS)
+    participant PHP as API PHP (Comprobaciones)
+    participant DB as MySQL
+    participant PC as PausasActivas.exe
+
+    Admin->>Admin: Redacta texto, adjunta imagen, previsualiza y arma JSON
+    Admin->>PHP: POST /api/mensajes (Bearer Token + JSON Notificación/Alarma)
+    PHP->>DB: Comprueba rol Admin, empresa activa y dispositivos destino
+    DB-->>PHP: Validación OK
+    PHP->>DB: Guarda mensaje y encola envío para PCs seleccionados
+    PHP-->>Admin: 201 Created {"ok": true, "destinatarios": 8}
+    PC->>PHP: POST /api/heartbeat (X-Api-Key)
+    PHP->>DB: Verifica token activo y consulta cola pendiente del PC
+    PHP-->>PC: 200 OK (entrega JSON de Notificación o Alarma con imagen y texto)
+    PC->>PC: Muestra en pantalla la Notificación o dispara la Alarma
+```
 
 ---
 
-## 4. Requerimientos Funcionales Consolidados (V2)
+## 4. Notificaciones y Alarmas Personalizables (con Imagen, Texto Libre y Programación)
+
+### Decisiones cerradas de diseño
+1. **Permisos por rol:**
+   * **Administrador:** puede crear, programar y enviar tanto **Notificaciones** como **Alarmas**.
+   * **Empleado / Usuario:** solo puede crear, programar y enviar **Notificaciones** (además de gestionar horarios).
+2. **Carga híbrida de imágenes (Archivo local o URL):**
+   * En React, el formulario permite **subir una imagen desde el computador** (`JPG`, `PNG`, `WEBP` enviada por `FormData` a `POST /api/uploads/imagen`, donde PHP comprueba formato/peso, la guarda y devuelve su URL) **o pegar directamente una URL externa**, mostrando siempre una vista previa antes de enviar.
+3. **Diferencia de comportamiento en el PC del trabajador (`PausasActivas.exe`):**
+   * **Notificación (`notificacion`):** ventana/tarjeta informativa cerrable con **sonido suave**, mostrando el título, el texto libre redactado y la imagen adjunta (se cierra al pulsar cerrar o al cumplirse sus segundos visibles).
+   * **Alarma (`alarma`):** **pantalla completa urgente** con **sonido de alarma repetido**, mostrando en grande el título, el texto del administrador y la imagen, permaneciendo activa hasta que el trabajador pulse explícitamente el botón de confirmación (ej. **"Entendido"**), registrando dicha confirmación en el servidor.
+4. **Envío inmediato o programado:**
+   * Tanto las notificaciones como las alarmas pueden despacharse **al instante (`inmediato`)**, **en una fecha y hora específica (`una_vez`)** o **de forma recurrente (`diario` en días seleccionados)**. React arma la regla de programación en el JSON y PHP comprueba/despacha cuando corresponde.
+
+### 4.1 JSON Sugerido para una Notificación
+
+```json
+{
+  "tipo": "notificacion",
+  "empresaId": 1,
+  "titulo": "Recuerda hidratarte durante la jornada",
+  "contenido": {
+    "texto": "Toma un vaso de agua y descansa la vista mirando a un punto lejano durante 20 segundos.",
+    "alineacion": "izquierda"
+  },
+  "imagen": {
+    "incluir": true,
+    "origen": "archivo_subido",
+    "url": "https://servidor-empresa.com/uploads/empresas/1/hidratacion.png",
+    "textoAlternativo": "Recomendación de hidratación SST"
+  },
+  "presentacion": {
+    "formato": "tarjeta_informativa",
+    "sonido": "suave",
+    "duracionVisibleSegundos": 30,
+    "permitirCerrar": true
+  },
+  "programacion": {
+    "modo": "diario",
+    "fechaHoraUnica": null,
+    "horaDiaria": "11:00",
+    "diasSemana": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+  },
+  "destinatarios": {
+    "alcance": "todos",
+    "dispositivosIds": []
+  }
+}
+```
+
+### 4.2 JSON Sugerido para una Alarma (Exclusiva del Administrador)
+
+```json
+{
+  "tipo": "alarma",
+  "prioridad": "critica",
+  "empresaId": 1,
+  "titulo": "Simulacro de Evacuación SST",
+  "contenido": {
+    "texto": "Atención: inicia el simulacro programado. Guarda tu trabajo y dirígete de inmediato al punto de encuentro siguiendo las rutas señalizadas.",
+    "alineacion": "centro"
+  },
+  "imagen": {
+    "incluir": true,
+    "origen": "url_externa",
+    "url": "https://servidor-empresa.com/uploads/empresas/1/ruta-evacuacion.jpg",
+    "textoAlternativo": "Mapa de ruta de evacuación"
+  },
+  "comportamientoAlarma": {
+    "pantallaCompleta": true,
+    "sonido": "alarma_intensa",
+    "repetirSonidoHastaConfirmar": true,
+    "requiereConfirmacion": true,
+    "textoBotonConfirmar": "Entendido"
+  },
+  "programacion": {
+    "modo": "inmediato",
+    "fechaHoraUnica": null,
+    "horaDiaria": null,
+    "diasSemana": []
+  },
+  "destinatarios": {
+    "alcance": "seleccionados",
+    "dispositivosIds": [12, 15, 18]
+  }
+}
+```
+
+---
+
+## 5. Requerimientos Funcionales Consolidados (V2)
 
 | ID | Nombre | Descripción funcional |
 | --- | --- | --- |
@@ -99,15 +218,15 @@ flowchart LR
 | **RF-05** | **Frontend en React con Sidebar Dinámico por Rol** | Construir toda la interfaz web como una SPA en **React** con rutas protegidas y menú lateral (`sidebar`) adaptado al rol autenticado:<br>• **Root:** *Empresas*, *Tokens y Cupos*, *Usuarios Administradores*.<br>• **Administrador:** *Horarios de Pausas*, *Panel de Control y Equipos (cupo del token)*, *Notificaciones y Alertas*, *Empleados*.<br>• **Empleado:** *Horarios de Pausas*, *Notificaciones*. |
 | **RF-06** | **Backend PHP como API REST Pura** | Convertir la capa PHP exclusivamente en una **API REST JSON** (sin renderizado de vistas HTML), con manejo de CORS, autenticación para React y endpoints con `X-Api-Key` para `PausasActivas.exe` conectados a MySQL vía `PDO`. |
 | **RF-07** | **Configuración Global e Individual de Horarios** | Permitir desde React configurar franjas horarias, días laborables, duración de la pausa y reglas de posposición a nivel global de la empresa ("Guardar y aplicar a todos") o sobrescribir el horario para un computador específico. |
-| **RF-08** | **Despacho Individual y Masivo (Pausas, Notificaciones y Alertas)** | Permitir desde React enviar notificaciones (Administrador y Empleado) y lanzar pausas forzadas o alertas críticas (solo Administrador) hacia un computador específico o hacia todos los computadores conectados de la empresa mediante modal con título, descripción e imagen por URL. |
+| **RF-08** | **Notificaciones y Alarmas con Imagen, Texto Libre y Programación** | Permitir desde React redactar texto libre, adjuntar imagen (**subiendo archivo desde el PC o pegando URL externa**) y elegir **envío inmediato o programado** (`una_vez` / `diario`) hacia 1 PC, varios seleccionados o todos los equipos de la empresa. El rol **Empleado** solo puede crear *Notificaciones* (tarjeta cerrable con sonido suave); el rol **Administrador** también puede crear *Alarmas* (pantalla completa urgente con sonido repetido hasta pulsar *"Entendido"*). |
 | **RF-09** | **Eliminación de Salto de Pausa** | En el aplicativo `PausasActivas.exe`, eliminar por completo la opción **"Saltar"**, inhabilitar `Alt + F4` / `Esc` y bloquear la opción *"Salir"* de la bandeja durante la pausa, de manera que el trabajador **no pueda omitir la pausa** y solo pueda posponerla (si tiene intentos disponibles) o cumplirla hasta que el contador llegue a `00:00`. |
 | **RF-10** | **Pantalla Completa Anti-Ignorar** | Presentar la pausa activa en **pantalla completa real** cubriendo el 100 % del escritorio (incluida la barra de tareas y pantallas secundarias si existen) y manteniéndose forzada en primer plano (`TopMost`) con retención de foco, impidiendo minimizarla, moverla o seguir trabajando en segundo plano para **evitar que las personas la ignoren**. |
 
 ---
 
-## 5. Diseño de Base de Datos MySQL (`pausas_activas_sst`)
+## 6. Diseño de Base de Datos MySQL (`pausas_activas_sst`)
 
-El esquema completo ejecutable se encuentra en [`database/schema_v2_mysql.sql`](../database/schema_v2_mysql.sql). Se construye sobre las **3 tablas principales** solicitadas (`empresas`, `api_keys`, `usuarios`) más las tablas operativas que permiten llevar el conteo exacto de dispositivos por token y gestionar horarios/mensajes.
+El esquema completo ejecutable se encuentra en [`database/schema_v2_mysql.sql`](../../database/schema_v2_mysql.sql). Se construye sobre las **3 tablas principales** solicitadas (`empresas`, `api_keys`, `usuarios`) más las tablas operativas que permiten llevar el conteo exacto de dispositivos por token y gestionar horarios/mensajes.
 
 ### Diagrama Entidad-Relación
 

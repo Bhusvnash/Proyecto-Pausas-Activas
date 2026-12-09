@@ -153,18 +153,30 @@ CREATE TABLE IF NOT EXISTS configuraciones_pausa (
 
 -- ----------------------------------------------------------------------------
 -- 6. TABLA OPERATIVA: notificaciones_alertas
--- Catálogo e historial de notificaciones (Admin/Empleado) y alertas (solo Admin).
+-- Catálogo, programación e historial de notificaciones (Admin/Empleado)
+-- y alarmas urgentes a pantalla completa (exclusivas de Admin).
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS notificaciones_alertas (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     empresa_id INT UNSIGNED NOT NULL,
     creado_por_usuario_id INT UNSIGNED NULL,
-    dispositivo_destino_id INT UNSIGNED NULL COMMENT 'NULL = enviado a todos los PCs conectados de la empresa',
-    tipo ENUM('notificacion', 'alerta') NOT NULL DEFAULT 'notificacion',
+    tipo ENUM('notificacion', 'alarma') NOT NULL DEFAULT 'notificacion',
+    prioridad ENUM('normal', 'alta', 'critica') NOT NULL DEFAULT 'normal',
     titulo VARCHAR(140) NOT NULL,
-    descripcion TEXT NOT NULL,
+    texto_mensaje TEXT NOT NULL,
+    alineacion_texto ENUM('izquierda', 'centro') NOT NULL DEFAULT 'izquierda',
+    imagen_origen ENUM('ninguna', 'archivo_subido', 'url_externa') NOT NULL DEFAULT 'ninguna',
     imagen_url VARCHAR(500) NULL,
+    imagen_alt VARCHAR(180) NULL,
+    programacion_modo ENUM('inmediato', 'una_vez', 'diario') NOT NULL DEFAULT 'inmediato',
+    fecha_hora_unica DATETIME NULL,
+    hora_diaria TIME NULL,
+    dias_semana JSON NULL COMMENT 'Días activos si programacion_modo = diario',
+    alcance_destinatarios ENUM('todos', 'seleccionados') NOT NULL DEFAULT 'todos',
+    payload_json JSON NOT NULL COMMENT 'Contrato JSON completo de presentación / alarma',
+    activo TINYINT(1) NOT NULL DEFAULT 1,
     creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_notif_empresa_programacion (empresa_id, activo, programacion_modo),
     CONSTRAINT fk_notif_empresa
         FOREIGN KEY (empresa_id) REFERENCES empresas(id)
         ON DELETE CASCADE
@@ -172,10 +184,30 @@ CREATE TABLE IF NOT EXISTS notificaciones_alertas (
     CONSTRAINT fk_notif_usuario
         FOREIGN KEY (creado_por_usuario_id) REFERENCES usuarios(id)
         ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 7. TABLA OPERATIVA: entregas_notificaciones_alarmas
+-- Controla a qué computadores va dirigida cada notificación/alarma y registra
+-- cuándo fue recibida y cuándo el usuario pulsó "Entendido" en una alarma.
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS entregas_notificaciones_alarmas (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    mensaje_id INT UNSIGNED NOT NULL,
+    dispositivo_id INT UNSIGNED NOT NULL,
+    estado_entrega ENUM('pendiente', 'entregado', 'confirmado') NOT NULL DEFAULT 'pendiente',
+    entregado_en DATETIME NULL,
+    confirmado_en DATETIME NULL COMMENT 'Fecha/hora en que pulsó Entendido (alarmas)',
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_entregas_dispositivo_estado (dispositivo_id, estado_entrega),
+    CONSTRAINT fk_entrega_mensaje
+        FOREIGN KEY (mensaje_id) REFERENCES notificaciones_alertas(id)
+        ON DELETE CASCADE
         ON UPDATE CASCADE,
-    CONSTRAINT fk_notif_dispositivo
-        FOREIGN KEY (dispositivo_destino_id) REFERENCES dispositivos(id)
-        ON DELETE SET NULL
+    CONSTRAINT fk_entrega_dispositivo
+        FOREIGN KEY (dispositivo_id) REFERENCES dispositivos(id)
+        ON DELETE CASCADE
         ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
