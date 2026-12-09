@@ -1,6 +1,6 @@
 # Propuesta de Evolución — Pausas Activas SST (Versión 2.0)
 
-Este documento define las ideas principales, reglas de negocio, requerimientos funcionales y modelo de base de datos en **MySQL** para la **Versión 2.0** del sistema de Pausas Activas SST, incorporando **control multi-empresa por Token (cupo de PCs y corte de servicio)**, **arquitectura de 3 roles (`Root`, `Administrador`, `Empleado`)** y **modo estricto sin salida en la pausa activa**.
+Este documento define las ideas principales, reglas de negocio, arquitectura web (**Frontend en React + Backend PHP como API REST**), requerimientos funcionales y modelo de base de datos en **MySQL** para la **Versión 2.0** del sistema de Pausas Activas SST, incorporando **control multi-empresa por Token (cupo de PCs y corte de servicio)**, **arquitectura de 3 roles (`Root`, `Administrador`, `Empleado`)** y **pausa activa obligatoria a pantalla completa sin opción de saltar**.
 
 ---
 
@@ -65,23 +65,47 @@ Este documento define las ideas principales, reglas de negocio, requerimientos f
 
 ---
 
-## 3. Requerimientos Funcionales Consolidados (V2)
+## 3. Arquitectura Web Desacoplada: Frontend en React + PHP como API REST
+
+En la Versión 2.0 el apartado web deja de renderizar vistas HTML desde PHP y se separa en dos capas independientes:
+
+```mermaid
+flowchart LR
+    React["Frontend Web (React SPA)\nPanel Root / Admin / Empleado"] <-->|"JSON REST (HTTPS + Auth)"| PHP["Backend API REST (PHP 8.x)\nSin vistas HTML"]
+    App["Aplicativo Escritorio\n(PausasActivas.exe)"] <-->|"JSON REST (X-Api-Key)"| PHP
+    PHP <-->|"PDO / SQL"| MySQL[("Base de Datos MySQL\npausas_activas_sst")]
+```
+
+* **Frontend en React (SPA — Single Page Application):**
+  * Toda la interfaz de usuario se migra a **React** (con enrutamiento protegido por rol para `Root`, `Administrador` y `Empleado`).
+  * Incluye el `sidebar` dinámico, gestión de empresas y cupos de tokens, tarjetas en tiempo real de computadores conectados, configurador interactivo de horarios y modales para crear/enviar notificaciones y alertas.
+  * Consume exclusivamente endpoints JSON expuestos por el backend PHP (autenticación mediante token Bearer / JWT o sesión segura con CORS configurado).
+* **Backend en PHP exclusivamente como API REST (`/api/...`):**
+  * Se eliminan las páginas HTML en PHP (`index.php`, `login.php`); **PHP actúa únicamente como servidor de API** que recibe y responde **JSON**.
+  * Centraliza toda la seguridad y reglas de negocio conectadas a **MySQL** (`PDO`):
+    * Endpoints para el panel **React**: autenticación (`/api/auth/login`), gestión de empresas y tokens (`Root`), gestión de horarios, dispositivos, usuarios y envío de notificaciones/alertas (`Administrador` y `Empleado`).
+    * Endpoints para el aplicativo **`.exe`**: validación de token y cupo (`max_dispositivos` y estado de servicio), descarga de configuración y *heartbeat* / cola de comandos.
+
+---
+
+## 4. Requerimientos Funcionales Consolidados (V2)
 
 | ID | Nombre | Descripción funcional |
 | --- | --- | --- |
 | **RF-01** | **Persistencia Relacional en MySQL** | Migrar el almacenamiento en archivos JSON a una base de datos **MySQL** estructurada alrededor de las 3 entidades principales: **Empresas**, **API Keys (Tokens)** y **Usuarios**, complementadas por **Dispositivos**, **Configuraciones de Pausas** y **Notificaciones/Alertas**. |
 | **RF-02** | **Control de Cupos por Token y Corte de Servicio** | Validar en cada registro y *heartbeat* de un computador que el **Token** exista, esté en estado `activo`, pertenezca a una empresa con `servicio_activo = 1` y no supere `max_dispositivos` (ej. 10 PCs por defecto, ajustable por Root). Si Root corta el servicio, los equipos reciben rechazo inmediato (`403 Servicio suspendido`). |
-| **RF-03** | **Autenticación y Autorización de 3 Roles** | Soportar sesiones diferenciadas para **Root**, **Administrador** y **Empleado/Usuario**, aislando los datos por `empresa_id` (multi-tenant) para que cada Administrador y Empleado solo vea y opere los recursos de su propia empresa. |
+| **RF-03** | **Autenticación y Autorización de 3 Roles** | Soportar sesiones/tokens diferenciados para **Root**, **Administrador** y **Empleado/Usuario**, aislando los datos por `empresa_id` (multi-tenant) para que cada Administrador y Empleado solo vea y opere los recursos de su propia empresa. |
 | **RF-04** | **Vinculación y Conteo Automático de PCs** | Al conectar un aplicativo `.exe` con el token de la empresa, registrar automáticamente el equipo (`nombre_equipo`, huella/identificador, IP, estado de *heartbeat*) descontando 1 cupo del token si es un equipo nuevo, o actualizando su estado si ya estaba registrado. |
-| **RF-05** | **Panel Web con Sidebar Dinámico por Rol** | Incorporar un menú lateral (`sidebar`) que adapte sus vistas según el rol autenticado:<br>• **Root:** *Empresas*, *Tokens y Cupos*, *Usuarios Administradores*.<br>• **Administrador:** *Horarios de Pausas*, *Panel de Control y Equipos (cupo del token)*, *Notificaciones y Alertas*, *Empleados*.<br>• **Empleado:** *Horarios de Pausas*, *Notificaciones*. |
-| **RF-06** | **Configuración Global e Individual de Horarios** | Permitir configurar franjas horarias, días laborables, duración de la pausa y reglas de posposición a nivel global de la empresa ("Guardar y aplicar a todos") o sobrescribir el horario para un computador específico. |
-| **RF-07** | **Despacho Individual y Masivo (Pausas, Notificaciones y Alertas)** | Permitir enviar notificaciones (Administrador y Empleado) y lanzar pausas forzadas o alertas críticas (solo Administrador) hacia un computador específico o hacia todos los computadores conectados de la empresa mediante modal con título, descripción e imagen por URL. |
-| **RF-08** | **Eliminación de Salto de Pausa** | En el aplicativo `PausasActivas.exe`, eliminar por completo la opción **"Saltar"**, inhabilitar `Alt + F4` / `Esc` y bloquear la opción *"Salir"* de la bandeja durante la pausa, de manera que el trabajador **no pueda omitir la pausa** y solo pueda posponerla (si tiene intentos disponibles) o cumplirla hasta que el contador llegue a `00:00`. |
-| **RF-09** | **Pantalla Completa Anti-Ignorar** | Presentar la pausa activa en **pantalla completa real** cubriendo el 100 % del escritorio (incluida la barra de tareas y pantallas secundarias si existen) y manteniéndose forzada en primer plano (`TopMost`) con retención de foco, impidiendo minimizarla, moverla o seguir trabajando en segundo plano para **evitar que las personas la ignoren**. |
+| **RF-05** | **Frontend en React con Sidebar Dinámico por Rol** | Construir toda la interfaz web como una SPA en **React** con rutas protegidas y menú lateral (`sidebar`) adaptado al rol autenticado:<br>• **Root:** *Empresas*, *Tokens y Cupos*, *Usuarios Administradores*.<br>• **Administrador:** *Horarios de Pausas*, *Panel de Control y Equipos (cupo del token)*, *Notificaciones y Alertas*, *Empleados*.<br>• **Empleado:** *Horarios de Pausas*, *Notificaciones*. |
+| **RF-06** | **Backend PHP como API REST Pura** | Convertir la capa PHP exclusivamente en una **API REST JSON** (sin renderizado de vistas HTML), con manejo de CORS, autenticación para React y endpoints con `X-Api-Key` para `PausasActivas.exe` conectados a MySQL vía `PDO`. |
+| **RF-07** | **Configuración Global e Individual de Horarios** | Permitir desde React configurar franjas horarias, días laborables, duración de la pausa y reglas de posposición a nivel global de la empresa ("Guardar y aplicar a todos") o sobrescribir el horario para un computador específico. |
+| **RF-08** | **Despacho Individual y Masivo (Pausas, Notificaciones y Alertas)** | Permitir desde React enviar notificaciones (Administrador y Empleado) y lanzar pausas forzadas o alertas críticas (solo Administrador) hacia un computador específico o hacia todos los computadores conectados de la empresa mediante modal con título, descripción e imagen por URL. |
+| **RF-09** | **Eliminación de Salto de Pausa** | En el aplicativo `PausasActivas.exe`, eliminar por completo la opción **"Saltar"**, inhabilitar `Alt + F4` / `Esc` y bloquear la opción *"Salir"* de la bandeja durante la pausa, de manera que el trabajador **no pueda omitir la pausa** y solo pueda posponerla (si tiene intentos disponibles) o cumplirla hasta que el contador llegue a `00:00`. |
+| **RF-10** | **Pantalla Completa Anti-Ignorar** | Presentar la pausa activa en **pantalla completa real** cubriendo el 100 % del escritorio (incluida la barra de tareas y pantallas secundarias si existen) y manteniéndose forzada en primer plano (`TopMost`) con retención de foco, impidiendo minimizarla, moverla o seguir trabajando en segundo plano para **evitar que las personas la ignoren**. |
 
 ---
 
-## 4. Diseño de Base de Datos MySQL (`pausas_activas_sst`)
+## 5. Diseño de Base de Datos MySQL (`pausas_activas_sst`)
 
 El esquema completo ejecutable se encuentra en [`database/schema_v2_mysql.sql`](../database/schema_v2_mysql.sql). Se construye sobre las **3 tablas principales** solicitadas (`empresas`, `api_keys`, `usuarios`) más las tablas operativas que permiten llevar el conteo exacto de dispositivos por token y gestionar horarios/mensajes.
 
