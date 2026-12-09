@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\DTO\AuthUser;
+use App\Enums\Rol;
+use App\Http\HttpException;
+use App\Http\Request;
+use App\Repositories\SesionRepository;
+use App\Repositories\UsuarioRepository;
+use App\Services\AuthService;
+use PHPUnit\Framework\TestCase;
+
+final class AuthServiceTest extends TestCase
+{
+    public function testLoginRejectsInactiveUser(): void
+    {
+        $usuarios = $this->createMock(UsuarioRepository::class);
+        $sesiones = $this->createMock(SesionRepository::class);
+
+        $usuarios->method('findByUsername')->willReturn([
+            'id' => 2,
+            'empresa_id' => 1,
+            'nombre_completo' => 'Admin Demo',
+            'username' => 'admin_demo',
+            'password_hash' => password_hash('secret123', PASSWORD_BCRYPT),
+            'rol' => 'administrador',
+            'activo' => 0,
+        ]);
+
+        $service = new AuthService($usuarios, $sesiones);
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('Credenciales inválidas o usuario inactivo.');
+        $service->login(['username' => 'admin_demo', 'password' => 'secret123']);
+    }
+
+    public function testLoginCreatesOpaqueTokenAndUpdatesLastLogin(): void
+    {
+        $usuarios = $this->createMock(UsuarioRepository::class);
+        $sesiones = $this->createMock(SesionRepository::class);
+
+        $usuarios->method('findByUsername')->willReturn([
+            'id' => 2,
+            'empresa_id' => 1,
+            'nombre_completo' => 'Admin Demo',
+            'username' => 'admin_demo',
+            'password_hash' => password_hash('secret123', PASSWORD_BCRYPT),
+            'rol' => 'administrador',
+            'activo' => 1,
+        ]);
+
+        $sesiones->expects($this->once())->method('create');
+        $usuarios->expects($this->once())->method('updateLastLogin')->with(2);
+
+        $service = new AuthService($usuarios, $sesiones);
+        $result = $service->login(['username' => 'admin_demo', 'password' => 'secret123']);
+
+        $this->assertSame(64, strlen($result['token']));
+        $this->assertSame('administrador', $result['usuario']['rol']);
+    }
+
+    public function testResolveEmpresaIdBlocksCrossTenantAccess(): void
+    {
+        $service = new AuthService(
+            $this->createMock(UsuarioRepository::class),
+            $this->createMock(SesionRepository::class),
+        );
+
+        $admin = new AuthUser(2, 1, Rol::Administrador, 'Admin', 'admin_demo');
+        $this->expectException(HttpException::class);
+        $service->resolveEmpresaId($admin, 2);
+    }
+
+    public function testAuthenticateRejectsMissingBearerToken(): void
+    {
+        $service = new AuthService(
+            $this->createMock(UsuarioRepository::class),
+            $this->createMock(SesionRepository::class),
+        );
+
+        $this->expectException(HttpException::class);
+        $service->authenticate(new Request('GET', '/api/auth/me', [], [], []));
+    }
+}
