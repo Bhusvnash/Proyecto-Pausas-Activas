@@ -7,7 +7,7 @@
 
 ## 1. Resumen del cambio respecto a v1.0
 
-En la v1.0 ([RFs_Pausas_Activas.md](RFs_Pausas_Activas.md)), la aplicación leía `config.json` solo al arrancar y mantenía fijos la duración (`5 min`), posposición (`10 min`) y máximo de posposiciones (`2`).  
+En la v1.0 ([RFs_Pausas_Activas.md](../v1/RFs_Pausas_Activas.md)), la aplicación leía `config.json` solo al arrancar y mantenía fijos la duración (`5 min`), posposición (`10 min`) y máximo de posposiciones (`2`).  
 
 En la **v2.0** se agrega:
 1. **Panel Web y API en PHP (`web/`)** para que el administrador configure horarios, días laborables y lapsos de tiempo desde una interfaz amigable.

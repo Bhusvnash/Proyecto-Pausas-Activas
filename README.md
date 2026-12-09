@@ -8,7 +8,7 @@ Aplicación de escritorio para Windows (`.NET 10` / WinForms) conectada a un pan
 - `src/PausasActivas/`: app de bandeja en Windows, cliente API, receptor local de avisos y ventana de pausa.
 - `web/`: panel de administración (`index.php`, `login.php`), bloques de horarios en `localStorage` (`assets/app.js`) y endpoints API (`api/configuracion.php`, `api/clientes.php`).
 - `tests/PausasActivas.Tests/`: suite de pruebas unitarias y de integración.
-- `docs/`: requisitos funcionales y guías ([RFs_Pausas_Activas.md](docs/RFs_Pausas_Activas.md), [RFs_Pausas_Activas_v2.md](docs/RFs_Pausas_Activas_v2.md)).
+- `docs/`: requisitos funcionales y guías ([RFs_Pausas_Activas.md](docs/v1/RFs_Pausas_Activas.md), [RFs_Pausas_Activas_v2.md](docs/v2/RFs_Pausas_Activas_v2.md)).
 
 ## Flujo actual
 
