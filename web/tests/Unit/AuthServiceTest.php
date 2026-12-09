@@ -8,6 +8,7 @@ use App\DTO\AuthUser;
 use App\Enums\Rol;
 use App\Http\HttpException;
 use App\Http\Request;
+use App\Http\ValidationException;
 use App\Repositories\SesionRepository;
 use App\Repositories\UsuarioRepository;
 use App\Services\AuthService;
@@ -83,5 +84,74 @@ final class AuthServiceTest extends TestCase
 
         $this->expectException(HttpException::class);
         $service->authenticate(new Request('GET', '/api/auth/me', [], [], []));
+    }
+
+    public function testLoginRejectsWrongPassword(): void
+    {
+        $usuarios = $this->createMock(UsuarioRepository::class);
+        $sesiones = $this->createMock(SesionRepository::class);
+
+        $usuarios->method('findByUsername')->willReturn([
+            'id' => 2,
+            'empresa_id' => 1,
+            'nombre_completo' => 'Admin Demo',
+            'username' => 'admin_demo',
+            'password_hash' => password_hash('secret123', PASSWORD_BCRYPT),
+            'rol' => 'administrador',
+            'activo' => 1,
+        ]);
+
+        $service = new AuthService($usuarios, $sesiones);
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('Credenciales inválidas o usuario inactivo.');
+        $service->login(['username' => 'admin_demo', 'password' => 'wrong-pass']);
+    }
+
+    public function testLoginRejectsMissingCredentialsWith422(): void
+    {
+        $service = new AuthService(
+            $this->createMock(UsuarioRepository::class),
+            $this->createMock(SesionRepository::class),
+        );
+
+        try {
+            $service->login(['username' => '', 'password' => '']);
+            $this->fail('Se esperaba ValidationException.');
+        } catch (ValidationException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertArrayHasKey('username', $e->errors);
+            $this->assertArrayHasKey('password', $e->errors);
+        }
+    }
+
+    public function testAuthenticateRejectsInvalidOrExpiredToken(): void
+    {
+        $sesiones = $this->createMock(SesionRepository::class);
+        $sesiones->method('findActiveUserByTokenHash')->willReturn(null);
+
+        $service = new AuthService(
+            $this->createMock(UsuarioRepository::class),
+            $sesiones,
+        );
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('Sesión inválida o expirada.');
+        $service->authenticate(new Request('GET', '/api/auth/me', ['authorization' => 'Bearer expired-token'], [], []));
+    }
+
+    public function testLogoutDeletesHashedToken(): void
+    {
+        $sesiones = $this->createMock(SesionRepository::class);
+        $sesiones->expects($this->once())
+            ->method('deleteByTokenHash')
+            ->with(hash('sha256', 'my-session-token'));
+
+        $service = new AuthService(
+            $this->createMock(UsuarioRepository::class),
+            $sesiones,
+        );
+
+        $service->logout(new Request('POST', '/api/auth/logout', ['authorization' => 'Bearer my-session-token'], [], []));
     }
 }
