@@ -9,7 +9,7 @@
 --
 -- Tablas operativas vinculadas:
 --   4. dispositivos           -> PCs registrados con un token (lleva el conteo real)
---   5. configuraciones_pausa  -> Horarios, lapsos y modo pantalla completa sin salida
+--   5. configuraciones_pausa  -> Horarios, lapsos, saltos permitidos y pantalla completa
 --   6. notificaciones_alertas -> Notificaciones y alertas enviadas por empresa
 -- ============================================================================
 
@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS dispositivos (
 -- ----------------------------------------------------------------------------
 -- 5. TABLA OPERATIVA: configuraciones_pausa
 -- Configuración global por empresa (dispositivo_id IS NULL) o individual por PC,
--- incluyendo el bloqueo de pantalla completa sin salida.
+-- incluyendo límite de saltos por día y bloqueo en pantalla completa.
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS configuraciones_pausa (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -134,7 +134,8 @@ CREATE TABLE IF NOT EXISTS configuraciones_pausa (
     duracion_segundos INT UNSIGNED NOT NULL DEFAULT 300,
     posponer_minutos INT UNSIGNED NOT NULL DEFAULT 10,
     max_posposiciones TINYINT UNSIGNED NOT NULL DEFAULT 2,
-    bloqueo_pantalla_completa TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = Pantalla completa obligatoria sin botón Saltar ni cierre',
+    max_saltos_dia TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'Máximo de saltos permitidos por día (0 = no se puede saltar)',
+    bloqueo_pantalla_completa TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = Pantalla completa obligatoria sin cierre del sistema; botón Saltar sujeto a max_saltos_dia',
     actualizado_por_usuario_id INT UNSIGNED NULL,
     actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_config_empresa
@@ -373,7 +374,7 @@ ON DUPLICATE KEY UPDATE nombre_completo = VALUES(nombre_completo);
 
 INSERT INTO configuraciones_pausa (
     id, empresa_id, dispositivo_id, version, horas_pausa, dias_laborables,
-    duracion_segundos, posponer_minutos, max_posposiciones, bloqueo_pantalla_completa
+    duracion_segundos, posponer_minutos, max_posposiciones, max_saltos_dia, bloqueo_pantalla_completa
 )
 VALUES (
     1,
@@ -385,6 +386,9 @@ VALUES (
     300,
     10,
     2,
+    1,
     1
 )
-ON DUPLICATE KEY UPDATE bloqueo_pantalla_completa = VALUES(bloqueo_pantalla_completa);
+ON DUPLICATE KEY UPDATE
+    max_saltos_dia = VALUES(max_saltos_dia),
+    bloqueo_pantalla_completa = VALUES(bloqueo_pantalla_completa);

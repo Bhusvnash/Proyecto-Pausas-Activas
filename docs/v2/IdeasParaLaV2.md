@@ -1,6 +1,6 @@
 # Propuesta de Evolución — Pausas Activas SST (Versión 2.0)
 
-Este documento define las ideas principales, reglas de negocio, arquitectura web (**Frontend en React + Backend PHP como API REST**), requerimientos funcionales y modelo de base de datos en **MySQL** para la **Versión 2.0** del sistema de Pausas Activas SST, incorporando **control multi-empresa por Token (cupo de PCs y corte de servicio)**, **arquitectura de 3 roles (`Root`, `Administrador`, `Empleado`)** y **pausa activa obligatoria a pantalla completa sin opción de saltar**.
+Este documento define las ideas principales, reglas de negocio, arquitectura web (**Frontend en React + Backend PHP como API REST**), requerimientos funcionales y modelo de base de datos en **MySQL** para la **Versión 2.0** del sistema de Pausas Activas SST, incorporando **control multi-empresa por Token (cupo de PCs y corte de servicio)**, **arquitectura de 3 roles (`Root`, `Administrador`, `Empleado`)** y **pausa activa a pantalla completa con límite configurable de saltos**.
 
 ---
 
@@ -47,21 +47,25 @@ Este documento define las ideas principales, reglas de negocio, arquitectura web
 
 ---
 
-## 2. Pausa Activa Obligatoria en el Aplicativo (Sin Opción de Saltar y en Pantalla Completa)
+## 2. Pausa Activa en Pantalla Completa con Saltos Configurables
 
-> **Regla clave de cumplimiento SST:** En el aplicativo de escritorio (`PausasActivas.exe`), **la pausa activa NO se puede saltar** y debe mostrarse en **pantalla completa** para que las personas **no puedan ignorarla**, minimizarla ni seguir trabajando detrás de la ventana.
+> **Regla clave de cumplimiento SST:** En el aplicativo de escritorio (`PausasActivas.exe`), **la pausa activa sí se puede saltar**, pero únicamente hasta la **cantidad definida en la configuración (`max_saltos_dia`)** por los roles **Empleado / Usuario** o **Administrador**, y debe mostrarse en **pantalla completa** para que las personas **no puedan ignorarla**, minimizarla ni seguir trabajando detrás de la ventana.
 
-* **Prohibido saltar la pausa:** se elimina por completo el botón **"Saltar"** y cualquier mecanismo para omitir la pausa activa.
+* **Botón "Saltar" controlado por configuración:**
+  * A diferencia de la v1 (donde **"Saltar"** no tenía límite de cantidad y solo **Posponer** estaba limitado), en la v2 **se mantiene el botón "Saltar"** sujeto al límite configurado en `max_saltos_dia` (`0` = no se puede saltar; `N > 0` = hasta `N` saltos por día).
+  * La cantidad permitida de saltos la definen los roles **Empleado / Usuario** y **Administrador** desde la configuración de pausas (global o por computador).
+  * Si el límite configurado es `0` o el trabajador ya consumió todos sus saltos del día, el botón **"Saltar"** queda deshabilitado/bloqueado y solo podrá posponer (si le quedan intentos) o completar la pausa.
 * **Pantalla completa imposible de ignorar (`Full Screen`):**
   * Al dispararse la pausa, la ventana ocupa el **100 % de la pantalla** (incluyendo cubrir la barra de tareas de Windows, sin bordes, sin botón de minimizar y sin botón `X` de cierre).
   * Permanece bloqueada siempre al frente (`TopMost`) y recupera el foco automáticamente si alguna aplicación intenta superponerse, evitando que el trabajador cambie de ventana o continúe usando otros programas mientras corre el tiempo de descanso.
   * Si el equipo cuenta con varios monitores, se oscurecen/cubren las pantallas secundarias para impedir que la persona mueva su trabajo a otro monitor e ignore la pausa.
 * **Bloqueo de evasión del usuario:**
-  * Se inhabilitan atajos de cierre de ventana como `Alt + F4` y `Esc` mientras el contador esté en marcha.
+  * Se inhabilitan atajos de cierre de ventana como `Alt + F4` y `Esc` mientras el contador esté en marcha, evitando que el usuario evada el límite de saltos configurado (solo puede saltar mediante el botón **"Saltar"** si aún tiene saltos disponibles).
   * Se deshabilita la opción **"Salir"** del icono en la bandeja del sistema durante la pausa activa para evitar que cierren el aplicativo.
-* **Únicas acciones posibles durante la pausa:**
-  1. **Posponer (si está permitido):** solo disponible mientras queden posposiciones autorizadas por la empresa (`max_posposiciones > 0`). Si no quedan intentos (o el límite configurado es `0`), tampoco podrá posponer.
-  2. **Cumplir con la pausa completa:** realizar los ejercicios en pantalla (con avance de imagen cada minuto) hasta que el contador llegue a **`00:00`**, momento en el que suena la alerta final y aparece el botón **"Terminé"** para liberar el computador.
+* **Acciones posibles durante la pausa:**
+  1. **Posponer (si está permitido):** disponible mientras queden posposiciones autorizadas por la empresa (`max_posposiciones > 0`). Si no quedan intentos (o el límite configurado es `0`), no podrá posponer.
+  2. **Saltar (según configuración):** disponible mientras queden saltos disponibles del día (`max_saltos_dia > 0` y no se haya alcanzado el tope). Omite la pausa actual hasta la siguiente hora programada y descuenta 1 salto disponible.
+  3. **Cumplir con la pausa completa:** realizar los ejercicios en pantalla (con avance de imagen cada minuto) hasta que el contador llegue a **`00:00`**, momento en el que suena la alerta final y aparece el botón **"Terminé"** para liberar el computador.
 
 ---
 
@@ -217,9 +221,9 @@ sequenceDiagram
 | **RF-04** | **Vinculación y Conteo Automático de PCs** | Al conectar un aplicativo `.exe` con el token de la empresa, registrar automáticamente el equipo (`nombre_equipo`, huella/identificador, IP, estado de *heartbeat*) descontando 1 cupo del token si es un equipo nuevo, o actualizando su estado si ya estaba registrado. |
 | **RF-05** | **Frontend en React con Sidebar Dinámico por Rol** | Construir toda la interfaz web como una SPA en **React** con rutas protegidas y menú lateral (`sidebar`) adaptado al rol autenticado:<br>• **Root:** *Empresas*, *Tokens y Cupos*, *Usuarios Administradores*.<br>• **Administrador:** *Horarios de Pausas*, *Panel de Control y Equipos (cupo del token)*, *Notificaciones y Alertas*, *Empleados*.<br>• **Empleado:** *Horarios de Pausas*, *Notificaciones*. |
 | **RF-06** | **Backend PHP como API REST Pura** | Convertir la capa PHP exclusivamente en una **API REST JSON** (sin renderizado de vistas HTML), con manejo de CORS, autenticación para React y endpoints con `X-Api-Key` para `PausasActivas.exe` conectados a MySQL vía `PDO`. |
-| **RF-07** | **Configuración Global e Individual de Horarios** | Permitir desde React configurar franjas horarias, días laborables, duración de la pausa y reglas de posposición a nivel global de la empresa ("Guardar y aplicar a todos") o sobrescribir el horario para un computador específico. |
+| **RF-07** | **Configuración Global e Individual de Horarios** | Permitir desde React (roles **Empleado / Usuario** y **Administrador**) configurar franjas horarias, días laborables, duración de la pausa, reglas de posposición y cantidad máxima de saltos por día (`max_saltos_dia`) a nivel global de la empresa ("Guardar y aplicar a todos") o sobrescribir la configuración para un computador específico. |
 | **RF-08** | **Notificaciones y Alarmas con Imagen, Texto Libre y Programación** | Permitir desde React redactar texto libre, adjuntar imagen (**subiendo archivo desde el PC o pegando URL externa**) y elegir **envío inmediato o programado** (`una_vez` / `diario`) hacia 1 PC, varios seleccionados o todos los equipos de la empresa. El rol **Empleado** solo puede crear *Notificaciones* (tarjeta cerrable con sonido suave); el rol **Administrador** también puede crear *Alarmas* (pantalla completa urgente con sonido repetido hasta pulsar *"Entendido"*). |
-| **RF-09** | **Eliminación de Salto de Pausa** | En el aplicativo `PausasActivas.exe`, eliminar por completo la opción **"Saltar"**, inhabilitar `Alt + F4` / `Esc` y bloquear la opción *"Salir"* de la bandeja durante la pausa, de manera que el trabajador **no pueda omitir la pausa** y solo pueda posponerla (si tiene intentos disponibles) o cumplirla hasta que el contador llegue a `00:00`. |
+| **RF-09** | **Control Configurable de Saltos de Pausa** | En el aplicativo `PausasActivas.exe`, mantener el botón **"Saltar"** limitado a la cantidad diaria definida en la configuración (`max_saltos_dia`, parametrizable por **Empleado / Usuario** y **Administrador**), inhabilitar `Alt + F4` / `Esc` y bloquear la opción *"Salir"* de la bandeja durante la pausa para evitar evasiones; si `max_saltos_dia = 0` o se agotan los saltos del día, **"Saltar"** queda deshabilitado y el trabajador solo podrá posponer (si tiene intentos) o cumplirla hasta que el contador llegue a `00:00`. |
 | **RF-10** | **Pantalla Completa Anti-Ignorar** | Presentar la pausa activa en **pantalla completa real** cubriendo el 100 % del escritorio (incluida la barra de tareas y pantallas secundarias si existen) y manteniéndose forzada en primer plano (`TopMost`) con retención de foco, impidiendo minimizarla, moverla o seguir trabajando en segundo plano para **evitar que las personas la ignoren**. |
 
 ---
