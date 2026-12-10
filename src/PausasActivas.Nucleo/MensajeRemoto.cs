@@ -30,9 +30,9 @@ public sealed record MensajeRemoto(
         long? entregaId = LeerLong(el, "entrega_id") ?? LeerLong(el, "entregaId");
         var mensajeId = LeerInt(el, "mensaje_id") ?? LeerInt(el, "mensajeId") ?? LeerInt(el, "id") ?? 0;
 
-        // Si viene un payload_json anidado (según tabla notificaciones_alertas), extraer detalles de presentación
+        // Si viene un payload_json o payload anidado (según tabla notificaciones_alertas / API), extraer detalles de presentación
         JsonElement payload = el;
-        if (el.TryGetProperty("payload_json", out var pj))
+        if (el.TryGetProperty("payload_json", out var pj) || el.TryGetProperty("payload", out pj))
         {
             if (pj.ValueKind == JsonValueKind.Object)
             {

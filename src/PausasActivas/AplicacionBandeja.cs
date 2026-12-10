@@ -22,6 +22,8 @@ internal sealed class AplicacionBandeja : ApplicationContext
     private readonly ToolStripMenuItem _itemSalir;
     private readonly System.Windows.Forms.Timer _timer;
     private readonly List<Form> _ventanasMensajes = [];
+    private readonly HashSet<long> _entregasProcesadas = [];
+    private readonly object _entregasLock = new();
 
     private VentanaEstadoConexion? _ventanaEstado;
     private int _alarmasAbiertas;
@@ -34,7 +36,8 @@ internal sealed class AplicacionBandeja : ApplicationContext
         BancoImagenes? banco = null,
         IReproductorSonido? sonido = null,
         string? rutaApiConfig = null,
-        bool mostrarVentanaAlIniciar = false)
+        bool mostrarVentanaAlIniciar = false,
+        bool evaluarVentanaInicial = true)
     {
         _estado = estado;
         _clienteApi = clienteApi;
@@ -82,7 +85,7 @@ internal sealed class AplicacionBandeja : ApplicationContext
         _timer.Start();
 
         // RF-ESC-01: si el equipo no está activado, pedir activación; o abrir si el usuario lanzó el .exe manualmente
-        if (!_clienteApi.EstaActivado || mostrarVentanaAlIniciar)
+        if (evaluarVentanaInicial && (!_clienteApi.EstaActivado || mostrarVentanaAlIniciar))
         {
             AbrirVentanaEstado();
         }
@@ -284,6 +287,15 @@ internal sealed class AplicacionBandeja : ApplicationContext
 
     private void AlRecibirMensajeRemoto(object? sender, MensajeRemoto mensaje)
     {
+        if (mensaje.EntregaId is > 0)
+        {
+            lock (_entregasLock)
+            {
+                if (!_entregasProcesadas.Add(mensaje.EntregaId.Value))
+                    return;
+            }
+        }
+
         _ = Task.Run(async () =>
         {
             var imagen = await _clienteApi.DescargarImagenAsync(mensaje.ImagenUrl).ConfigureAwait(false);

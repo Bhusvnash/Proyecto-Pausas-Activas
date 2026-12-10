@@ -264,7 +264,7 @@ internal sealed class ClienteConfiguracionApi : IDisposable
                     _cache.Borrar();
                     ActualizarConfiguracionActiva(null);
                 }
-                else if (raiz.TryGetProperty("config", out var cfgEl) && cfgEl.ValueKind != JsonValueKind.Null)
+                else if (IntentarObtenerElementoConfig(raiz, out var cfgEl))
                 {
                     var validada = LectorConfiguracion.LeerDesdeElemento(cfgEl, "API");
                     if (validada.Error is not null)
@@ -458,10 +458,15 @@ internal sealed class ClienteConfiguracionApi : IDisposable
                 huella_dispositivo = activacion.HuellaDispositivo,
                 entrega_id = mensaje.EntregaId,
                 mensaje_id = mensaje.MensajeId,
+                estado_entrega = estado,
                 estado
             });
 
-            using var req = new HttpRequestMessage(HttpMethod.Post, $"{activacion.UrlBaseApi}/api/mensajes/estado")
+            var ruta = mensaje.EntregaId is > 0
+                ? $"{activacion.UrlBaseApi}/api/entregas/{mensaje.EntregaId.Value}/estado"
+                : $"{activacion.UrlBaseApi}/api/mensajes/estado";
+
+            using var req = new HttpRequestMessage(HttpMethod.Post, ruta)
             {
                 Content = new StringContent(payload, Encoding.UTF8, "application/json")
             };
@@ -478,12 +483,13 @@ internal sealed class ClienteConfiguracionApi : IDisposable
 
     public async Task<Image?> DescargarImagenAsync(string? url, CancellationToken ct = default)
     {
-        if (!ConfiguracionApi.EsUrlHttpValida(url))
+        var urlResuelta = ResolverUrlImagen(url);
+        if (!ConfiguracionApi.EsUrlHttpValida(urlResuelta))
             return null;
 
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            using var req = new HttpRequestMessage(HttpMethod.Get, urlResuelta);
             req.Headers.TryAddWithoutValidation("ngrok-skip-browser-warning", "true");
 
             using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
@@ -583,6 +589,33 @@ internal sealed class ClienteConfiguracionApi : IDisposable
         }
     }
 
+    private string? ResolverUrlImagen(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return null;
+
+        var limpia = url.Trim();
+        if (ConfiguracionApi.EsUrlHttpValida(limpia))
+            return limpia;
+
+        if (limpia.StartsWith('/') && ConfiguracionApi.EsUrlHttpValida(UrlBaseActual))
+            return $"{UrlBaseActual.TrimEnd('/')}{limpia}";
+
+        return null;
+    }
+
+    private static bool IntentarObtenerElementoConfig(JsonElement raiz, out JsonElement cfgEl)
+    {
+        if (raiz.TryGetProperty("configuracion", out cfgEl) && cfgEl.ValueKind != JsonValueKind.Null)
+            return true;
+
+        if (raiz.TryGetProperty("config", out cfgEl) && cfgEl.ValueKind != JsonValueKind.Null)
+            return true;
+
+        cfgEl = default;
+        return false;
+    }
+
     private (bool TienePropiedadConfig, ConfiguracionApp? Config, string? ErrorValidacion) ExtraerConfiguracionDesdeRespuesta(string json)
     {
         try
@@ -592,7 +625,7 @@ internal sealed class ClienteConfiguracionApi : IDisposable
             if (raiz.ValueKind != JsonValueKind.Object)
                 return (false, null, "La respuesta de activación no es un objeto JSON.");
 
-            if (!raiz.TryGetProperty("config", out var cfgEl) || cfgEl.ValueKind == JsonValueKind.Null)
+            if (!IntentarObtenerElementoConfig(raiz, out var cfgEl))
                 return (false, null, null);
 
             var res = LectorConfiguracion.LeerDesdeElemento(cfgEl, "API");
@@ -671,6 +704,8 @@ internal sealed class ClienteConfiguracionApi : IDisposable
                         return err.GetString()!.Trim();
                     if (raiz.TryGetProperty("mensaje", out var msg) && msg.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(msg.GetString()))
                         return msg.GetString()!.Trim();
+                    if (raiz.TryGetProperty("message", out var msgEn) && msgEn.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(msgEn.GetString()))
+                        return msgEn.GetString()!.Trim();
                 }
             }
             catch (JsonException)

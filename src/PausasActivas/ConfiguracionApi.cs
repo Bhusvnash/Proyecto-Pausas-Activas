@@ -19,7 +19,7 @@ internal sealed record ConfiguracionApi(
         UrlBaseApi: "",
         TokenInicial: "",
         IntervaloHeartbeatSegundos: ConstantesPausa.IntervaloHeartbeatSegundosPorDefecto,
-        TimeoutSegundos: 8);
+        TimeoutSegundos: 20);
 
     public static bool EsUrlHttpValida(string? url) =>
         !string.IsNullOrWhiteSpace(url) &&
@@ -81,7 +81,7 @@ internal sealed record ConfiguracionApi(
                     ConstantesPausa.IntervaloHeartbeatSegundosPorDefecto,
                     5,
                     300),
-                TimeoutSegundos: LeerInt(raiz, "timeoutSegundos", 8, 2, 60));
+                TimeoutSegundos: LeerInt(raiz, "timeoutSegundos", 20, 2, 60));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -97,7 +97,7 @@ internal sealed record ConfiguracionApi(
             {
                 urlBaseApi = urlBaseApi.Trim().TrimEnd('/'),
                 intervaloHeartbeatSegundos = Math.Clamp(intervaloHeartbeatSegundos, 5, 300),
-                timeoutSegundos = 8
+                timeoutSegundos = 20
             };
             var json = JsonSerializer.Serialize(dto, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(ruta, json);
