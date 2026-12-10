@@ -21,10 +21,22 @@ internal static class Program
         var apiConfig = ConfiguracionApi.Leer(rutaApiConfig);
         var clienteApi = new ClienteConfiguracionApi(apiConfig);
 
+        var bandeja = new AplicacionBandeja(
+            AlmacenEstado.Cargar(),
+            clienteApi,
+            rutaApiConfig: rutaApiConfig,
+            mostrarVentanaAlIniciar: false,
+            evaluarVentanaInicial: false);
+
         clienteApi.InicializarAsync(DetectorSesion.EstaDesbloqueada()).GetAwaiter().GetResult();
         if (clienteApi.EstaActivado)
         {
             clienteApi.IniciarHeartbeatPeriodico(DetectorSesion.EstaDesbloqueada);
+        }
+
+        if (!clienteApi.EstaActivado || !iniciarSoloEnBandeja)
+        {
+            bandeja.AbrirVentanaEstado();
         }
 
         try
@@ -39,12 +51,6 @@ internal static class Program
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
         }
-
-        var bandeja = new AplicacionBandeja(
-            AlmacenEstado.Cargar(),
-            clienteApi,
-            rutaApiConfig: rutaApiConfig,
-            mostrarVentanaAlIniciar: !iniciarSoloEnBandeja);
 
         Application.Run(bandeja);
     }

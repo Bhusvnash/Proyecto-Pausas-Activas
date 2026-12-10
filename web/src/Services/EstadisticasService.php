@@ -157,9 +157,8 @@ final class EstadisticasService
         if ($raw === '') {
             return '';
         }
-        $dt = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $raw)
-            ?: DateTimeImmutable::createFromFormat(DateTimeImmutable::ATOM, $raw);
-        if ($dt === false) {
+        $dt = $this->parseDatetime($raw);
+        if ($dt === null) {
             $errors[$field] = 'Formato de fecha/hora inválido.';
             return '';
         }
@@ -176,13 +175,29 @@ final class EstadisticasService
         if ($raw === null) {
             return null;
         }
-        $dt = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $raw)
-            ?: DateTimeImmutable::createFromFormat(DateTimeImmutable::ATOM, $raw);
-        if ($dt === false) {
+        $dt = $this->parseDatetime($raw);
+        if ($dt === null) {
             $errors[$field] = 'Formato de fecha/hora inválido.';
             return null;
         }
         return $dt->format('Y-m-d H:i:s');
+    }
+
+    private function parseDatetime(string $raw): ?DateTimeImmutable
+    {
+        $dt = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $raw)
+            ?: DateTimeImmutable::createFromFormat(DateTimeImmutable::ATOM, $raw)
+            ?: DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s.uP', $raw)
+            ?: DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s.u', $raw)
+            ?: DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s', $raw);
+        if ($dt !== false) {
+            return $dt;
+        }
+        try {
+            return new DateTimeImmutable($raw);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

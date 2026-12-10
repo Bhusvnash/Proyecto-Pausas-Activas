@@ -172,7 +172,7 @@ public class SincronizacionApiTests : IDisposable
             {
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent($$"""{"ok":true,"config":{{JsonConfigValido}}}""", Encoding.UTF8, "application/json")
+                    Content = new StringContent($$"""{"ok":true,"configuracion":{{JsonConfigValido}}}""", Encoding.UTF8, "application/json")
                 };
             }
 
@@ -249,7 +249,7 @@ public class SincronizacionApiTests : IDisposable
         Assert.True(await cliente.ReportarEntregaMensajeAsync(msgRecibido));
         Assert.True(await cliente.ReportarConfirmacionAlarmaAsync(msgRecibido));
         Assert.Contains(rutasLlamadas, r => r.EndsWith("/api/eventos-pausa", StringComparison.Ordinal));
-        Assert.Contains(rutasLlamadas, r => r.EndsWith("/api/mensajes/estado", StringComparison.Ordinal));
+        Assert.Contains(rutasLlamadas, r => r.EndsWith("/api/entregas/44/estado", StringComparison.Ordinal));
     }
 
     private ClienteConfiguracionApi CrearCliente(HttpClient http, string? rutaCache = null) =>

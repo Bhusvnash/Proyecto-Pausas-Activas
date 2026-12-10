@@ -1,5 +1,5 @@
 {
   "urlBaseApi": "http://127.0.0.1:8080",
   "intervaloHeartbeatSegundos": 15,
-  "timeoutSegundos": 8
+  "timeoutSegundos": 20
 }
