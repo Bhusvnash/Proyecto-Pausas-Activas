@@ -414,4 +414,35 @@ final class DispositivoServiceTest extends TestCase
             $this->assertSame(404, $e->statusCode);
         }
     }
+
+    public function testForcePauseQueuesForAllOrSelectedDevices(): void
+    {
+        $dispRepo = $this->createMock(DispositivoRepository::class);
+        $dispRepo->expects($this->exactly(2))
+            ->method('queueComando')
+            ->willReturnOnConsecutiveCalls(4, 2);
+
+        $service = new DispositivoService(
+            $this->createMock(ApiKeyRepository::class),
+            $dispRepo,
+            $this->createMock(ConfiguracionRepository::class),
+            $this->createMock(MensajeRepository::class),
+        );
+
+        $this->assertSame(4, $service->forcePause(1, ['alcance' => 'todos']));
+        $this->assertSame(2, $service->forcePause(1, ['alcance' => 'seleccionados', 'dispositivo_ids' => [3, '7']]));
+    }
+
+    public function testForcePauseRejectsSelectedWithoutIdsWith422(): void
+    {
+        $service = new DispositivoService(
+            $this->createMock(ApiKeyRepository::class),
+            $this->createMock(DispositivoRepository::class),
+            $this->createMock(ConfiguracionRepository::class),
+            $this->createMock(MensajeRepository::class),
+        );
+
+        $this->expectException(\App\Http\ValidationException::class);
+        $service->forcePause(1, ['alcance' => 'seleccionados', 'dispositivo_ids' => []]);
+    }
 }
