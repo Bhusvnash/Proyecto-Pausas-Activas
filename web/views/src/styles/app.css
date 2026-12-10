@@ -52,6 +52,23 @@ a {
   outline-offset: 2px;
 }
 
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  padding: 10px 14px;
+  background-color: var(--accent-pine);
+  color: var(--ink-on-dark);
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 12px;
+}
+
 h1,
 h2,
 h3,
@@ -841,6 +858,7 @@ p {
   place-items: center;
   padding: 20px;
   z-index: 60;
+  overscroll-behavior: contain;
 }
 
 .confirm-dialog {
@@ -853,6 +871,9 @@ p {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* ==================== PANTALLA DE LOGIN ==================== */

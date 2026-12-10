@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import ShieldCheck from 'lucide-react/dist/esm/icons/shield-check.js';
-import CheckCircle2 from 'lucide-react/dist/esm/icons/check-circle-2.js';
-import AlertCircle from 'lucide-react/dist/esm/icons/alert-circle.js';
-import ArrowRight from 'lucide-react/dist/esm/icons/arrow-right.js';
+import ShieldCheck from 'lucide-react/icons/shield-check';
+import CheckCircle2 from 'lucide-react/icons/check-circle-2';
+import AlertCircle from 'lucide-react/icons/alert-circle';
+import ArrowRight from 'lucide-react/icons/arrow-right';
 import { DEFAULT_ROUTE_BY_ROLE, useAuth } from '../context/AuthContext.jsx';
 import { USE_TEMP_MOCKS } from '../services/apiClient.js';
 

@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useState, useTransition } from 'react';
-import Download from 'lucide-react/dist/esm/icons/download.js';
-import BarChart3 from 'lucide-react/dist/esm/icons/chart-column.js';
+import Download from 'lucide-react/icons/download';
+import BarChart3 from 'lucide-react/icons/chart-column';
 import { apiClient } from '../../services/apiClient.js';
 import FeedbackNotice from '../../components/FeedbackNotice.jsx';
-import { DAYS, DAY_LABEL, DAY_SHORT, formatSeconds, referenceNow } from '../../utils/format.js';
+import { DAYS, DAY_LABEL, formatSeconds, referenceNow } from '../../utils/format.js';
 
 const RANGES = [
   { id: 'hoy', label: 'Hoy', days: 0 },
@@ -155,7 +155,7 @@ const Heatmap = memo(function Heatmap({ cells }) {
 
 function csvCell(v) {
   const s = v === null || v === undefined ? '' : String(v);
-  return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return /[\r\n;"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 function buildCsv(data, filtros) {
@@ -303,8 +303,8 @@ export default function EstadisticasPage() {
           </div>
           {range === 'custom' ? (
             <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-              <input type="date" className={customInvalid ? 'input has-error' : 'input'} style={{ width: 'auto' }} value={custom.desde || ''} onChange={(ev) => setCustom((p) => ({ ...p, desde: ev.target.value }))} aria-label="Desde" />
-              <input type="date" className={customInvalid ? 'input has-error' : 'input'} style={{ width: 'auto' }} value={custom.hasta || ''} onChange={(ev) => setCustom((p) => ({ ...p, hasta: ev.target.value }))} aria-label="Hasta" />
+              <input name="desde" type="date" className={customInvalid ? 'input has-error' : 'input'} style={{ width: 'auto' }} value={custom.desde || ''} onChange={(ev) => setCustom((p) => ({ ...p, desde: ev.target.value }))} aria-label="Desde" />
+              <input name="hasta" type="date" className={customInvalid ? 'input has-error' : 'input'} style={{ width: 'auto' }} value={custom.hasta || ''} onChange={(ev) => setCustom((p) => ({ ...p, hasta: ev.target.value }))} aria-label="Hasta" />
             </div>
           ) : null}
           {customInvalid ? <span className="field-error">La fecha inicial debe ser anterior a la final.</span> : null}
@@ -347,7 +347,7 @@ export default function EstadisticasPage() {
         <div style={{ opacity: isPending ? 0.6 : 1, transition: 'opacity var(--dur-fast)' }}>
           {c.pausas_evaluadas === 0 ? (
             <div className="sheet empty-ledger" style={{ marginBottom: 22 }}>
-              <BarChart3 size={28} strokeWidth={1.6} />
+              <BarChart3 size={28} strokeWidth={1.6} aria-hidden="true" />
               <h3>No hay pausas evaluadas con estos filtros</h3>
               <p>Amplíe el período o quite el filtro de equipo, origen o resultado.</p>
             </div>
@@ -554,6 +554,3 @@ export default function EstadisticasPage() {
     </div>
   );
 }
-
-// Referencia para lectores: DAY_SHORT se usa en el CSV y el mapa usa DAYS.short.
-void DAY_SHORT;

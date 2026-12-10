@@ -1,5 +1,5 @@
-import CheckCircle2 from 'lucide-react/dist/esm/icons/check-circle-2.js';
-import AlertTriangle from 'lucide-react/dist/esm/icons/alert-triangle.js';
+import CheckCircle2 from 'lucide-react/icons/check-circle-2';
+import AlertTriangle from 'lucide-react/icons/alert-triangle';
 
 /** Aviso de resultado de una acción (éxito, precaución o error). */
 export default function FeedbackNotice({ feedback }) {

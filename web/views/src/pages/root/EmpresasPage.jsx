@@ -1,13 +1,13 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import Plus from 'lucide-react/dist/esm/icons/plus.js';
-import Search from 'lucide-react/dist/esm/icons/search.js';
-import Pencil from 'lucide-react/dist/esm/icons/pencil.js';
-import Power from 'lucide-react/dist/esm/icons/power.js';
-import PowerOff from 'lucide-react/dist/esm/icons/power-off.js';
-import CheckCircle2 from 'lucide-react/dist/esm/icons/check-circle-2.js';
-import AlertTriangle from 'lucide-react/dist/esm/icons/alert-triangle.js';
-import Building2 from 'lucide-react/dist/esm/icons/building-2.js';
-import X from 'lucide-react/dist/esm/icons/x.js';
+import Plus from 'lucide-react/icons/plus';
+import Search from 'lucide-react/icons/search';
+import Pencil from 'lucide-react/icons/pencil';
+import Power from 'lucide-react/icons/power';
+import PowerOff from 'lucide-react/icons/power-off';
+import CheckCircle2 from 'lucide-react/icons/check-circle-2';
+import AlertTriangle from 'lucide-react/icons/alert-triangle';
+import Building2 from 'lucide-react/icons/building-2';
+import X from 'lucide-react/icons/x';
 import { apiClient } from '../../services/apiClient.js';
 
 const EMPTY_FORM = {

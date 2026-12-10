@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Download from 'lucide-react/dist/esm/icons/download.js';
-import Copy from 'lucide-react/dist/esm/icons/copy.js';
-import Eye from 'lucide-react/dist/esm/icons/eye.js';
-import EyeOff from 'lucide-react/dist/esm/icons/eye-off.js';
-import Monitor from 'lucide-react/dist/esm/icons/monitor.js';
-import Unlink from 'lucide-react/dist/esm/icons/unlink.js';
-import Zap from 'lucide-react/dist/esm/icons/zap.js';
-import RefreshCw from 'lucide-react/dist/esm/icons/refresh-cw.js';
+import Download from 'lucide-react/icons/download';
+import Copy from 'lucide-react/icons/copy';
+import Eye from 'lucide-react/icons/eye';
+import EyeOff from 'lucide-react/icons/eye-off';
+import Monitor from 'lucide-react/icons/monitor';
+import Unlink from 'lucide-react/icons/unlink';
+import Zap from 'lucide-react/icons/zap';
+import RefreshCw from 'lucide-react/icons/refresh-cw';
 import { apiClient } from '../../services/apiClient.js';
 import FeedbackNotice from '../../components/FeedbackNotice.jsx';
 import { isOnline, referenceNow, relativeFrom } from '../../utils/format.js';
@@ -53,6 +53,15 @@ export default function EquiposPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!releaseTarget) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !releasing) setReleaseTarget(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [releaseTarget, releasing]);
 
   const token = tokens[0] || null;
 
@@ -177,7 +186,7 @@ export default function EquiposPage() {
           </button>
           <button type="button" className="btn btn-primary" onClick={downloadExe} disabled={downloading}>
             <Download size={16} strokeWidth={1.85} aria-hidden="true" />
-            <span>{downloading ? 'Preparando...' : 'Descargar PausasActivas.exe'}</span>
+            <span>{downloading ? 'Preparando…' : 'Descargar PausasActivas.exe'}</span>
           </button>
         </div>
       </header>
@@ -205,11 +214,11 @@ export default function EquiposPage() {
                       onClick={() => setRevealed((v) => !v)}
                       aria-pressed={revealed}
                     >
-                      {revealed ? <EyeOff size={13} /> : <Eye size={13} />}
+                      {revealed ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
                       <span>{revealed ? 'Ocultar' : 'Revelar'}</span>
                     </button>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={copyToken}>
-                      <Copy size={13} />
+                      <Copy size={13} aria-hidden="true" />
                       <span>{copied ? 'Copiado' : 'Copiar'}</span>
                     </button>
                   </div>
@@ -285,7 +294,7 @@ export default function EquiposPage() {
                   disabled={forcing || selected.size === 0}
                   onClick={() => launchForcedPause('seleccionados')}
                 >
-                  <Zap size={15} strokeWidth={1.85} />
+                  <Zap size={15} strokeWidth={1.85} aria-hidden="true" />
                   <span>Pausa forzada a seleccionados</span>
                 </button>
                 <button
@@ -294,15 +303,15 @@ export default function EquiposPage() {
                   disabled={forcing || dispositivos.length === 0}
                   onClick={() => launchForcedPause('todos')}
                 >
-                  <Zap size={15} strokeWidth={1.85} />
-                  <span>{forcing ? 'Enviando...' : 'Pausa forzada a todos'}</span>
+                  <Zap size={15} strokeWidth={1.85} aria-hidden="true" />
+                  <span>{forcing ? 'Enviando…' : 'Pausa forzada a todos'}</span>
                 </button>
               </div>
             </div>
 
             {dispositivos.length === 0 ? (
               <div className="empty-ledger">
-                <Monitor size={28} strokeWidth={1.6} />
+                <Monitor size={28} strokeWidth={1.6} aria-hidden="true" />
                 <h3>Ningún computador activado todavía</h3>
                 <p>Descargue el .exe, instálelo en cada PC y actívelo con el token de arriba.</p>
               </div>
@@ -329,8 +338,10 @@ export default function EquiposPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {dispositivos.map((d) => {
-                      const online = isOnline(d.ultimo_heartbeat_en);
+                    {(() => {
+                      const now = referenceNow();
+                      return dispositivos.map((d) => {
+                      const online = isOnline(d.ultimo_heartbeat_en, now);
                       const outdated = !d.tiene_excepcion && configVersion && d.version_config_reportada < configVersion;
                       return (
                         <tr key={d.id} className={selected.has(d.id) ? 'row-selected' : undefined}>
@@ -382,14 +393,15 @@ export default function EquiposPage() {
                                 className="btn btn-danger-outline btn-sm"
                                 onClick={() => setReleaseTarget(d)}
                               >
-                                <Unlink size={13} />
+                                <Unlink size={13} aria-hidden="true" />
                                 <span>Desvincular</span>
                               </button>
                             </div>
                           </td>
                         </tr>
                       );
-                    })}
+                    });
+                    })()}
                   </tbody>
                 </table>
               </div>
@@ -412,7 +424,7 @@ export default function EquiposPage() {
                 Cancelar
               </button>
               <button type="button" className="btn btn-danger" onClick={confirmRelease} disabled={releasing}>
-                {releasing ? 'Liberando...' : 'Desvincular y liberar cupo'}
+                {releasing ? 'Liberando…' : 'Desvincular y liberar cupo'}
               </button>
             </div>
           </div>

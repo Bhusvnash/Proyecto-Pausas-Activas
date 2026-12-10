@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import ShieldCheck from 'lucide-react/dist/esm/icons/shield-check.js';
-import Building2 from 'lucide-react/dist/esm/icons/building-2.js';
-import KeyRound from 'lucide-react/dist/esm/icons/key-round.js';
-import Users from 'lucide-react/dist/esm/icons/users.js';
-import Clock from 'lucide-react/dist/esm/icons/clock.js';
-import Monitor from 'lucide-react/dist/esm/icons/monitor.js';
-import BellRing from 'lucide-react/dist/esm/icons/bell-ring.js';
-import BarChart3 from 'lucide-react/dist/esm/icons/bar-chart-3.js';
-import LogOut from 'lucide-react/dist/esm/icons/log-out.js';
-import Menu from 'lucide-react/dist/esm/icons/menu.js';
-import X from 'lucide-react/dist/esm/icons/x.js';
+import ShieldCheck from 'lucide-react/icons/shield-check';
+import Building2 from 'lucide-react/icons/building-2';
+import KeyRound from 'lucide-react/icons/key-round';
+import Users from 'lucide-react/icons/users';
+import Clock from 'lucide-react/icons/clock';
+import Monitor from 'lucide-react/icons/monitor';
+import BellRing from 'lucide-react/icons/bell-ring';
+import BarChart3 from 'lucide-react/icons/bar-chart-3';
+import LogOut from 'lucide-react/icons/log-out';
+import Menu from 'lucide-react/icons/menu';
+import X from 'lucide-react/icons/x';
 import { useAuth } from '../context/AuthContext.jsx';
 import { USE_TEMP_MOCKS } from '../services/apiClient.js';
 
@@ -54,6 +54,9 @@ export default function AppShell() {
 
   return (
     <div className="app-layout">
+      <a href="#main-content" className="skip-link">
+        Ir al contenido principal
+      </a>
       {menuOpen ? (
         <div
           className="sidebar-backdrop"
@@ -127,11 +130,11 @@ export default function AppShell() {
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
           >
-            {menuOpen ? <X size={18} /> : <Menu size={18} />}
+            {menuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
           </button>
         </header>
 
-        <main className="workspace-container">
+        <main id="main-content" className="workspace-container" tabIndex={-1}>
           <Outlet />
         </main>
       </div>

@@ -1,13 +1,13 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import Plus from 'lucide-react/dist/esm/icons/plus.js';
-import Search from 'lucide-react/dist/esm/icons/search.js';
-import Pencil from 'lucide-react/dist/esm/icons/pencil.js';
-import UserCheck from 'lucide-react/dist/esm/icons/user-check.js';
-import UserX from 'lucide-react/dist/esm/icons/user-x.js';
-import Users from 'lucide-react/dist/esm/icons/users.js';
-import CheckCircle2 from 'lucide-react/dist/esm/icons/check-circle-2.js';
-import AlertTriangle from 'lucide-react/dist/esm/icons/alert-triangle.js';
-import X from 'lucide-react/dist/esm/icons/x.js';
+import Plus from 'lucide-react/icons/plus';
+import Search from 'lucide-react/icons/search';
+import Pencil from 'lucide-react/icons/pencil';
+import UserCheck from 'lucide-react/icons/user-check';
+import UserX from 'lucide-react/icons/user-x';
+import Users from 'lucide-react/icons/users';
+import CheckCircle2 from 'lucide-react/icons/check-circle-2';
+import AlertTriangle from 'lucide-react/icons/alert-triangle';
+import X from 'lucide-react/icons/x';
 import { apiClient } from '../services/apiClient.js';
 
 /**

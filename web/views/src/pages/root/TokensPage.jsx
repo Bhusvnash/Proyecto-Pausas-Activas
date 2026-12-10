@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Plus from 'lucide-react/dist/esm/icons/plus.js';
-import KeyRound from 'lucide-react/dist/esm/icons/key-round.js';
-import Copy from 'lucide-react/dist/esm/icons/copy.js';
-import Eye from 'lucide-react/dist/esm/icons/eye.js';
-import EyeOff from 'lucide-react/dist/esm/icons/eye-off.js';
-import Pencil from 'lucide-react/dist/esm/icons/pencil.js';
-import CheckCircle2 from 'lucide-react/dist/esm/icons/check-circle-2.js';
-import AlertTriangle from 'lucide-react/dist/esm/icons/alert-triangle.js';
-import X from 'lucide-react/dist/esm/icons/x.js';
+import Plus from 'lucide-react/icons/plus';
+import KeyRound from 'lucide-react/icons/key-round';
+import Copy from 'lucide-react/icons/copy';
+import Eye from 'lucide-react/icons/eye';
+import EyeOff from 'lucide-react/icons/eye-off';
+import Pencil from 'lucide-react/icons/pencil';
+import CheckCircle2 from 'lucide-react/icons/check-circle-2';
+import AlertTriangle from 'lucide-react/icons/alert-triangle';
+import X from 'lucide-react/icons/x';
 import { apiClient } from '../../services/apiClient.js';
 
 function maskToken(tokenKey) {

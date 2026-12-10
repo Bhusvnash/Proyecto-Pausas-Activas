@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Send from 'lucide-react/dist/esm/icons/send.js';
-import Bell from 'lucide-react/dist/esm/icons/bell.js';
-import Siren from 'lucide-react/dist/esm/icons/siren.js';
-import ImageUp from 'lucide-react/dist/esm/icons/image-up.js';
-import Trash2 from 'lucide-react/dist/esm/icons/trash-2.js';
-import TriangleAlert from 'lucide-react/dist/esm/icons/triangle-alert.js';
-import BellRing from 'lucide-react/dist/esm/icons/bell-ring.js';
+import Send from 'lucide-react/icons/send';
+import Bell from 'lucide-react/icons/bell';
+import Siren from 'lucide-react/icons/siren';
+import ImageUp from 'lucide-react/icons/image-up';
+import Trash2 from 'lucide-react/icons/trash-2';
+import TriangleAlert from 'lucide-react/icons/triangle-alert';
+import BellRing from 'lucide-react/icons/bell-ring';
 import { apiClient } from '../../services/apiClient.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import FeedbackNotice from '../../components/FeedbackNotice.jsx';
@@ -289,7 +289,7 @@ export default function NotificacionesPage() {
                     className="segmented-option"
                     onClick={() => setField('tipo', 'notificacion')}
                   >
-                    <Bell size={15} strokeWidth={1.85} />
+                    <Bell size={15} strokeWidth={1.85} aria-hidden="true" />
                     <span>Notificación</span>
                   </button>
                   <button
@@ -299,7 +299,7 @@ export default function NotificacionesPage() {
                     className="segmented-option segmented-crit"
                     onClick={() => setField('tipo', 'alarma')}
                   >
-                    <Siren size={15} strokeWidth={1.85} />
+                    <Siren size={15} strokeWidth={1.85} aria-hidden="true" />
                     <span>Alarma</span>
                   </button>
                 </div>
@@ -317,7 +317,9 @@ export default function NotificacionesPage() {
               </label>
               <input
                 id="msg-titulo"
+                name="titulo"
                 type="text"
+                autoComplete="off"
                 maxLength={140}
                 className={fieldClass('input', 'titulo')}
                 placeholder={isAlarm ? 'Ej. Simulacro de evacuación piso 3' : 'Ej. Ajuste postural frente al monitor'}
@@ -331,6 +333,7 @@ export default function NotificacionesPage() {
               <label className="field-label" htmlFor="msg-texto">Mensaje *</label>
               <textarea
                 id="msg-texto"
+                name="texto_mensaje"
                 className={fieldClass('textarea', 'texto_mensaje')}
                 placeholder="Texto libre que leerá el trabajador"
                 value={form.texto_mensaje}
@@ -394,13 +397,13 @@ export default function NotificacionesPage() {
                       <span className="mono">{localFile.name}</span>
                       <span className="field-hint tabular">{(localFile.size / 1048576).toFixed(2)} MB</span>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={clearLocalFile}>
-                        <Trash2 size={13} />
+                        <Trash2 size={13} aria-hidden="true" />
                         <span>Quitar</span>
                       </button>
                     </div>
                   ) : (
                     <label htmlFor="msg-file" className="btn btn-secondary">
-                      <ImageUp size={15} strokeWidth={1.85} />
+                      <ImageUp size={15} strokeWidth={1.85} aria-hidden="true" />
                       <span>Elegir imagen</span>
                     </label>
                   )}
@@ -410,9 +413,12 @@ export default function NotificacionesPage() {
 
               {form.imagen_origen === 'url_externa' ? (
                 <input
+                  name="imagen_url"
                   type="url"
+                  autoComplete="off"
+                  spellCheck={false}
                   className={fieldClass('input', 'imagen_url')}
-                  placeholder="https://..."
+                  placeholder="https://…"
                   value={form.imagen_url}
                   onChange={(e) => setField('imagen_url', e.target.value)}
                   aria-label="URL de la imagen"
@@ -421,7 +427,9 @@ export default function NotificacionesPage() {
 
               {form.imagen_origen !== 'ninguna' ? (
                 <input
+                  name="imagen_alt"
                   type="text"
+                  autoComplete="off"
                   className="input"
                   maxLength={180}
                   placeholder="Descripción breve de la imagen (accesibilidad)"
@@ -458,6 +466,7 @@ export default function NotificacionesPage() {
                   <label className="field-label" htmlFor="msg-fecha">Fecha y hora *</label>
                   <input
                     id="msg-fecha"
+                    name="fecha_hora_unica"
                     type="datetime-local"
                     className={fieldClass('input', 'fecha_hora_unica')}
                     value={form.fecha_hora_unica}
@@ -473,6 +482,7 @@ export default function NotificacionesPage() {
                     <label className="field-label" htmlFor="msg-hora">Hora *</label>
                     <input
                       id="msg-hora"
+                      name="hora_diaria"
                       type="time"
                       className={fieldClass('input', 'hora_diaria')}
                       value={form.hora_diaria}
@@ -540,10 +550,10 @@ export default function NotificacionesPage() {
           <div className="inline-drawer-foot" style={{ justifyContent: 'space-between' }}>
             <span className="field-hint tabular">{recipientsCount} equipo(s) recibirán este mensaje</span>
             <button type="submit" className={isAlarm ? 'btn btn-danger' : 'btn btn-primary'} disabled={sending}>
-              <Send size={15} strokeWidth={1.85} />
+              <Send size={15} strokeWidth={1.85} aria-hidden="true" />
               <span>
                 {sending
-                  ? 'Enviando...'
+                  ? 'Enviando…'
                   : form.programacion_modo === 'inmediato'
                     ? isAlarm
                       ? 'Lanzar alarma'
@@ -580,7 +590,7 @@ export default function NotificacionesPage() {
           </div>
         ) : historial.length === 0 ? (
           <div className="empty-ledger">
-            <BellRing size={28} strokeWidth={1.6} />
+            <BellRing size={28} strokeWidth={1.6} aria-hidden="true" />
             <h3>Todavía no se han enviado mensajes</h3>
             <p>Use el formulario de arriba para enviar el primer aviso a los equipos.</p>
           </div>

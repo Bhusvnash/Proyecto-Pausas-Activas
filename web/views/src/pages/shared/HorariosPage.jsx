@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Plus from 'lucide-react/dist/esm/icons/plus.js';
-import X from 'lucide-react/dist/esm/icons/x.js';
-import Save from 'lucide-react/dist/esm/icons/save.js';
-import Info from 'lucide-react/dist/esm/icons/info.js';
+import Plus from 'lucide-react/icons/plus';
+import X from 'lucide-react/icons/x';
+import Save from 'lucide-react/icons/save';
+import Info from 'lucide-react/icons/info';
 import { apiClient } from '../../services/apiClient.js';
 import FeedbackNotice from '../../components/FeedbackNotice.jsx';
 import { DAYS, formatSeconds } from '../../utils/format.js';
@@ -273,7 +273,7 @@ export default function HorariosPage() {
           >
             {isNew ? (
               <div className="notice notice-info">
-                <Info size={17} strokeWidth={1.85} style={{ flexShrink: 0, marginTop: 1 }} />
+                <Info size={17} strokeWidth={1.85} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
                 <span>
                   {isDeviceScope
                     ? `${selectedDevice?.nombre_equipo} usa hoy el horario global. Se precargó como punto de partida; defina los saltos por día para crear su excepción.`
@@ -293,7 +293,7 @@ export default function HorariosPage() {
                       <span key={h} className="time-chip">
                         {h}
                         <button type="button" onClick={() => removeHour(h)} aria-label={`Quitar ${h}`}>
-                          <X size={13} />
+                          <X size={13} aria-hidden="true" />
                         </button>
                       </span>
                     ))
@@ -301,6 +301,7 @@ export default function HorariosPage() {
                 </div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 6, maxWidth: 300 }}>
                   <input
+                    name="new_hour"
                     type="time"
                     className={fieldClass('input', 'horas_pausa')}
                     value={newHour}
@@ -314,7 +315,7 @@ export default function HorariosPage() {
                     aria-label="Nueva hora de pausa"
                   />
                   <button type="button" className="btn btn-secondary" onClick={addHour}>
-                    <Plus size={15} />
+                    <Plus size={15} aria-hidden="true" />
                     <span>Agregar</span>
                   </button>
                 </div>
@@ -364,6 +365,7 @@ export default function HorariosPage() {
                 </label>
                 <input
                   id="cfg-duracion"
+                  name="duracion_segundos"
                   type="number"
                   min="5"
                   max="3600"
@@ -384,6 +386,7 @@ export default function HorariosPage() {
                 </label>
                 <input
                   id="cfg-saltos"
+                  name="max_saltos_dia"
                   type="number"
                   min="0"
                   max="255"
@@ -404,6 +407,7 @@ export default function HorariosPage() {
                 </label>
                 <input
                   id="cfg-posponer"
+                  name="posponer_minutos"
                   type="number"
                   min="1"
                   max="60"
@@ -421,6 +425,7 @@ export default function HorariosPage() {
                 </label>
                 <input
                   id="cfg-maxposp"
+                  name="max_posposiciones"
                   type="number"
                   min="0"
                   max="10"
@@ -450,9 +455,9 @@ export default function HorariosPage() {
                   </button>
                 ) : null}
                 <button type="submit" className="btn btn-primary" disabled={saving}>
-                  <Save size={15} strokeWidth={1.85} />
+                  <Save size={15} strokeWidth={1.85} aria-hidden="true" />
                   <span>
-                    {saving ? 'Guardando...' : isDeviceScope ? 'Guardar excepción del equipo' : 'Guardar horario global'}
+                    {saving ? 'Guardando…' : isDeviceScope ? 'Guardar excepción del equipo' : 'Guardar horario global'}
                   </span>
                 </button>
               </div>
