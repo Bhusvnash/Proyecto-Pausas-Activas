@@ -86,6 +86,102 @@ final class MensajeServiceTest extends TestCase
         ], $now));
     }
 
+    public function testUploadImageSavesValidPngInCompanyDir(): void
+    {
+        $baseDir = sys_get_temp_dir() . '/pa_upload_test_' . bin2hex(random_bytes(4));
+        $tmpFile = tempnam(sys_get_temp_dir(), 'pa_png_');
+        $this->assertNotFalse($tmpFile);
+        // 1x1 PNG válido
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', true);
+        $this->assertNotFalse($png);
+        file_put_contents($tmpFile, $png);
+
+        try {
+            $service = new MensajeService(
+                $this->createMock(MensajeRepository::class),
+                $this->createMock(DispositivoRepository::class),
+                $baseDir,
+            );
+
+            $url = $service->uploadImage(5, [
+                'error' => UPLOAD_ERR_OK,
+                'size' => strlen($png),
+                'tmp_name' => $tmpFile,
+            ]);
+
+            $this->assertMatchesRegularExpression('#^/api/uploads/5/[a-f0-9]{32}\.png$#', $url);
+            $filename = basename($url);
+            $this->assertFileExists($baseDir . '/5/' . $filename);
+            @unlink($baseDir . '/5/' . $filename);
+        } finally {
+            @unlink($tmpFile);
+            @rmdir($baseDir . '/5');
+            @rmdir($baseDir);
+        }
+    }
+
+    public function testUploadImageRejectsOversizedAndFakeMimeWith422(): void
+    {
+        $service = new MensajeService(
+            $this->createMock(MensajeRepository::class),
+            $this->createMock(DispositivoRepository::class),
+            sys_get_temp_dir(),
+        );
+
+        try {
+            $service->uploadImage(5, [
+                'error' => UPLOAD_ERR_OK,
+                'size' => 10485761,
+                'tmp_name' => __FILE__,
+            ]);
+            $this->fail('Debió rechazar archivo > 10 MB.');
+        } catch (ValidationException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertArrayHasKey('imagen', $e->errors);
+        }
+
+        $tmpTxt = tempnam(sys_get_temp_dir(), 'pa_txt_');
+        $this->assertNotFalse($tmpTxt);
+        file_put_contents($tmpTxt, 'not an image');
+        try {
+            $service->uploadImage(5, [
+                'error' => UPLOAD_ERR_OK,
+                'size' => 12,
+                'tmp_name' => $tmpTxt,
+            ]);
+            $this->fail('Debió rechazar MIME no permitido.');
+        } catch (ValidationException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertArrayHasKey('imagen', $e->errors);
+        } finally {
+            @unlink($tmpTxt);
+        }
+    }
+
+    public function testCreateRejectsNonHttpExternalImageUrlWith422(): void
+    {
+        $service = new MensajeService(
+            $this->createMock(MensajeRepository::class),
+            $this->createMock(DispositivoRepository::class),
+            sys_get_temp_dir(),
+        );
+        $admin = new AuthUser(2, 1, Rol::Administrador, 'Admin', 'admin');
+
+        try {
+            $service->create($admin, 1, [
+                'tipo' => 'notificacion',
+                'titulo' => 'Aviso',
+                'texto_mensaje' => 'Contenido',
+                'imagen_origen' => 'url_externa',
+                'imagen_url' => 'ftp://example.com/img.png',
+            ]);
+            $this->fail('Debió rechazar esquema no http/https.');
+        } catch (ValidationException $e) {
+            $this->assertSame(422, $e->statusCode);
+            $this->assertArrayHasKey('imagen_url', $e->errors);
+        }
+    }
+
     public function testCreateRejectsDiarioWithoutHoraOrDiasWith422(): void
     {
         $service = new MensajeService(
