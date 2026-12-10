@@ -1,0 +1,1 @@
+import{j as r}from"./index-XzpmZGe5.js";import{U as o}from"./UsuariosManager-CMq-9PUd.js";import"./vendor-BJEVf15M.js";import"./plus-BQZyamcA.js";import"./search-DHrXpcAo.js";import"./pencil-3mvAS08R.js";import"./circle-check-fj-8ARuv.js";import"./triangle-alert-C7WyLtZa.js";function d(){return r.jsx(o,{mode:"administradores"})}export{d as default};

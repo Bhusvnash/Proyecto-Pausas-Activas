@@ -1,0 +1,1 @@
+import{j as o}from"./index-XzpmZGe5.js";import{U as r}from"./UsuariosManager-CMq-9PUd.js";import"./vendor-BJEVf15M.js";import"./plus-BQZyamcA.js";import"./search-DHrXpcAo.js";import"./pencil-3mvAS08R.js";import"./circle-check-fj-8ARuv.js";import"./triangle-alert-C7WyLtZa.js";function u(){return o.jsx(r,{mode:"empleados"})}export{u as default};
