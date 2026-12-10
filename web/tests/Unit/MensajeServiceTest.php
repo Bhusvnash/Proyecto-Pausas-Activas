@@ -54,6 +54,38 @@ final class MensajeServiceTest extends TestCase
         $this->assertSame(['mensaje_id' => 77, 'total_destinatarios' => 3], $res);
     }
 
+    public function testIsMessageDueEvaluatesScheduleModes(): void
+    {
+        $now = new \DateTimeImmutable('2026-12-09 10:30:00'); // Wednesday
+
+        $this->assertTrue(MensajeRepository::isMessageDue(['programacion_modo' => 'inmediato'], $now));
+
+        $this->assertTrue(MensajeRepository::isMessageDue([
+            'programacion_modo' => 'una_vez',
+            'fecha_hora_unica' => '2026-12-09 10:00:00',
+        ], $now));
+        $this->assertFalse(MensajeRepository::isMessageDue([
+            'programacion_modo' => 'una_vez',
+            'fecha_hora_unica' => '2026-12-09 11:00:00',
+        ], $now));
+
+        $this->assertTrue(MensajeRepository::isMessageDue([
+            'programacion_modo' => 'diario',
+            'hora_diaria' => '09:00:00',
+            'dias_semana' => '["Monday","Wednesday"]',
+        ], $now));
+        $this->assertFalse(MensajeRepository::isMessageDue([
+            'programacion_modo' => 'diario',
+            'hora_diaria' => '09:00:00',
+            'dias_semana' => '["Friday"]',
+        ], $now));
+        $this->assertFalse(MensajeRepository::isMessageDue([
+            'programacion_modo' => 'diario',
+            'hora_diaria' => '11:00:00',
+            'dias_semana' => '["Wednesday"]',
+        ], $now));
+    }
+
     public function testCreateRejectsDiarioWithoutHoraOrDiasWith422(): void
     {
         $service = new MensajeService(

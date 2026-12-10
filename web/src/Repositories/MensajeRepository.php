@@ -125,9 +125,6 @@ class MensajeRepository
     public function findDueForDevice(int $dispositivoId, ?DateTimeImmutable $now = null): array
     {
         $now ??= new DateTimeImmutable('now');
-        $nowStr = $now->format('Y-m-d H:i:s');
-        $timeStr = $now->format('H:i:s');
-        $dayName = $now->format('l');
 
         $stmt = $this->pdo->prepare(
             'SELECT ena.id AS entrega_id, na.id AS mensaje_id, na.tipo, na.prioridad,
@@ -147,29 +144,37 @@ class MensajeRepository
 
         $due = [];
         foreach ($rows as $row) {
-            $modo = Row::str($row, 'programacion_modo');
-            if ($modo === 'inmediato') {
+            if (self::isMessageDue($row, $now)) {
                 $due[] = $this->formatDueRow($row);
-                continue;
-            }
-            if ($modo === 'una_vez') {
-                $fecha = Row::nullableStr($row, 'fecha_hora_unica');
-                if ($fecha !== null && $fecha <= $nowStr) {
-                    $due[] = $this->formatDueRow($row);
-                }
-                continue;
-            }
-            if ($modo === 'diario') {
-                $hora = Row::nullableStr($row, 'hora_diaria');
-                $diasRaw = is_string($row['dias_semana'] ?? null) ? json_decode($row['dias_semana'], true) : [];
-                $dias = is_array($diasRaw) ? $diasRaw : [];
-                if ($hora !== null && $hora <= $timeStr && in_array($dayName, $dias, true)) {
-                    $due[] = $this->formatDueRow($row);
-                }
             }
         }
 
         return $due;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    public static function isMessageDue(array $row, DateTimeImmutable $now): bool
+    {
+        $modo = Row::str($row, 'programacion_modo');
+        if ($modo === 'inmediato') {
+            return true;
+        }
+        if ($modo === 'una_vez') {
+            $fecha = Row::nullableStr($row, 'fecha_hora_unica');
+            return $fecha !== null && $fecha <= $now->format('Y-m-d H:i:s');
+        }
+        if ($modo === 'diario') {
+            $hora = Row::nullableStr($row, 'hora_diaria');
+            $diasRaw = is_string($row['dias_semana'] ?? null) ? json_decode($row['dias_semana'], true) : [];
+            $dias = is_array($diasRaw) ? $diasRaw : [];
+            return $hora !== null
+                && $hora <= $now->format('H:i:s')
+                && in_array($now->format('l'), $dias, true);
+        }
+
+        return false;
     }
 
     /**
