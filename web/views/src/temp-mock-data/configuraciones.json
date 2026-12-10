@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "empresa_id": 1,
+    "dispositivo_id": null,
+    "version": 4,
+    "horas_pausa": ["09:30", "11:30", "15:00", "16:45"],
+    "dias_laborables": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+    "duracion_segundos": 300,
+    "posponer_minutos": 10,
+    "max_posposiciones": 2,
+    "max_saltos_dia": 1,
+    "bloqueo_pantalla_completa": 1,
+    "actualizado_por_usuario_id": 2,
+    "actualizado_en": "2026-12-08 08:45:00"
+  },
+  {
+    "id": 2,
+    "empresa_id": 1,
+    "dispositivo_id": 103,
+    "version": 2,
+    "horas_pausa": ["10:15", "14:15", "16:30"],
+    "dias_laborables": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    "duracion_segundos": 240,
+    "posponer_minutos": 15,
+    "max_posposiciones": 3,
+    "max_saltos_dia": 2,
+    "bloqueo_pantalla_completa": 1,
+    "actualizado_por_usuario_id": 3,
+    "actualizado_en": "2026-12-07 10:20:00"
+  }
+]

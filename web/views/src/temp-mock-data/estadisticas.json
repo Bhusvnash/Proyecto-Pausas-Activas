@@ -1,0 +1,40 @@
+{
+  "eventos": [
+    { "id": 1, "dispositivo_id": 101, "nombre_equipo": "PC-CONTABILIDAD-01", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-01", "dia_semana": "Tuesday", "hora": 9, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": 12, "sin_conexion": 0 },
+    { "id": 2, "dispositivo_id": 101, "nombre_equipo": "PC-CONTABILIDAD-01", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-01", "dia_semana": "Tuesday", "hora": 15, "duracion_configurada_segundos": 300, "posposiciones_usadas": 1, "saltos_restantes_dia": 1, "reaccion_segundos": 615, "sin_conexion": 0 },
+    { "id": 3, "dispositivo_id": 102, "nombre_equipo": "PC-NOMINA-02", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-01", "dia_semana": "Tuesday", "hora": 9, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": 9, "sin_conexion": 0 },
+    { "id": 4, "dispositivo_id": 103, "nombre_equipo": "PC-RECEPCION-PRINCIPAL", "origen": "programada", "resultado": "saltada", "fecha": "2026-12-01", "dia_semana": "Tuesday", "hora": 11, "duracion_configurada_segundos": 240, "posposiciones_usadas": 2, "saltos_restantes_dia": 0, "reaccion_segundos": 920, "sin_conexion": 0 },
+    { "id": 5, "dispositivo_id": 104, "nombre_equipo": "PC-COMPRAS-04", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-02", "dia_semana": "Wednesday", "hora": 9, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": 14, "sin_conexion": 0 },
+    { "id": 6, "dispositivo_id": 105, "nombre_equipo": "PC-INGENIERIA-CAD01", "origen": "programada", "resultado": "saltada", "fecha": "2026-12-02", "dia_semana": "Wednesday", "hora": 11, "duracion_configurada_segundos": 300, "posposiciones_usadas": 2, "saltos_restantes_dia": 0, "reaccion_segundos": 1210, "sin_conexion": 0 },
+    { "id": 7, "dispositivo_id": 106, "nombre_equipo": "PC-ALMACEN-DESPACHO", "origen": "programada", "resultado": "perdida", "fecha": "2026-12-02", "dia_semana": "Wednesday", "hora": 16, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": null, "sin_conexion": 1 },
+    { "id": 8, "dispositivo_id": 101, "nombre_equipo": "PC-CONTABILIDAD-01", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-03", "dia_semana": "Thursday", "hora": 9, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": 8, "sin_conexion": 0 },
+    { "id": 9, "dispositivo_id": 102, "nombre_equipo": "PC-NOMINA-02", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-03", "dia_semana": "Thursday", "hora": 15, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": 18, "sin_conexion": 0 },
+    { "id": 10, "dispositivo_id": 103, "nombre_equipo": "PC-RECEPCION-PRINCIPAL", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-03", "dia_semana": "Thursday", "hora": 10, "duracion_configurada_segundos": 240, "posposiciones_usadas": 1, "saltos_restantes_dia": 2, "reaccion_segundos": 905, "sin_conexion": 0 },
+    { "id": 11, "dispositivo_id": 104, "nombre_equipo": "PC-COMPRAS-04", "origen": "programada", "resultado": "saltada", "fecha": "2026-12-04", "dia_semana": "Friday", "hora": 16, "duracion_configurada_segundos": 300, "posposiciones_usadas": 1, "saltos_restantes_dia": 0, "reaccion_segundos": 612, "sin_conexion": 0 },
+    { "id": 12, "dispositivo_id": 105, "nombre_equipo": "PC-INGENIERIA-CAD01", "origen": "forzada", "resultado": "cumplida", "fecha": "2026-12-04", "dia_semana": "Friday", "hora": 11, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": 6, "sin_conexion": 0 },
+    { "id": 13, "dispositivo_id": 101, "nombre_equipo": "PC-CONTABILIDAD-01", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-04", "dia_semana": "Friday", "hora": 15, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": 11, "sin_conexion": 0 },
+    { "id": 14, "dispositivo_id": 106, "nombre_equipo": "PC-ALMACEN-DESPACHO", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-05", "dia_semana": "Saturday", "hora": 10, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": 22, "sin_conexion": 1 },
+    { "id": 15, "dispositivo_id": 101, "nombre_equipo": "PC-CONTABILIDAD-01", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-07", "dia_semana": "Monday", "hora": 9, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": 10, "sin_conexion": 0 },
+    { "id": 16, "dispositivo_id": 102, "nombre_equipo": "PC-NOMINA-02", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-07", "dia_semana": "Monday", "hora": 11, "duracion_configurada_segundos": 300, "posposiciones_usadas": 1, "saltos_restantes_dia": 1, "reaccion_segundos": 608, "sin_conexion": 0 },
+    { "id": 17, "dispositivo_id": 105, "nombre_equipo": "PC-INGENIERIA-CAD01", "origen": "programada", "resultado": "saltada", "fecha": "2026-12-07", "dia_semana": "Monday", "hora": 16, "duracion_configurada_segundos": 300, "posposiciones_usadas": 2, "saltos_restantes_dia": 0, "reaccion_segundos": 1225, "sin_conexion": 0 },
+    { "id": 18, "dispositivo_id": 103, "nombre_equipo": "PC-RECEPCION-PRINCIPAL", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-08", "dia_semana": "Tuesday", "hora": 14, "duracion_configurada_segundos": 240, "posposiciones_usadas": 0, "saltos_restantes_dia": 2, "reaccion_segundos": 15, "sin_conexion": 0 },
+    { "id": 19, "dispositivo_id": 104, "nombre_equipo": "PC-COMPRAS-04", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-08", "dia_semana": "Tuesday", "hora": 15, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": 19, "sin_conexion": 0 },
+    { "id": 20, "dispositivo_id": 106, "nombre_equipo": "PC-ALMACEN-DESPACHO", "origen": "programada", "resultado": "perdida", "fecha": "2026-12-08", "dia_semana": "Tuesday", "hora": 16, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": null, "sin_conexion": 1 },
+    { "id": 21, "dispositivo_id": 101, "nombre_equipo": "PC-CONTABILIDAD-01", "origen": "forzada", "resultado": "cumplida", "fecha": "2026-12-09", "dia_semana": "Wednesday", "hora": 9, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": 7, "sin_conexion": 0 },
+    { "id": 22, "dispositivo_id": 102, "nombre_equipo": "PC-NOMINA-02", "origen": "forzada", "resultado": "cumplida", "fecha": "2026-12-09", "dia_semana": "Wednesday", "hora": 9, "duracion_configurada_segundos": 300, "posposiciones_usadas": 0, "saltos_restantes_dia": 1, "reaccion_segundos": 11, "sin_conexion": 0 },
+    { "id": 23, "dispositivo_id": 105, "nombre_equipo": "PC-INGENIERIA-CAD01", "origen": "programada", "resultado": "cumplida", "fecha": "2026-12-09", "dia_semana": "Wednesday", "hora": 11, "duracion_configurada_segundos": 300, "posposiciones_usadas": 1, "saltos_restantes_dia": 1, "reaccion_segundos": 604, "sin_conexion": 0 },
+    { "id": 24, "dispositivo_id": 106, "nombre_equipo": "PC-ALMACEN-DESPACHO", "origen": "forzada", "resultado": "saltada", "fecha": "2026-12-09", "dia_semana": "Wednesday", "hora": 15, "duracion_configurada_segundos": 300, "posposiciones_usadas": 1, "saltos_restantes_dia": 0, "reaccion_segundos": 618, "sin_conexion": 0 }
+  ],
+  "mensajes_resumen": {
+    "tiempo_medio_confirmacion_segundos": 34.5,
+    "alarmas_pendientes_detalle": [
+      {
+        "entrega_id": 12,
+        "mensaje_id": 2,
+        "titulo": "Simulacro de evacuación piso 3",
+        "nombre_equipo": "PC-ALMACEN-DESPACHO",
+        "entregado_en": "2026-12-09 10:00:14"
+      }
+    ]
+  }
+}

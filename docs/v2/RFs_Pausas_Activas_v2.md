@@ -302,24 +302,24 @@ Requerimientos que no estaban como RF en las ideas:
 
 | ID | Tema | Pregunta |
 |---|---|---|
-| P-02 | Entrega a los PCs | ¿Solo por heartbeat, o se mantiene también el receptor local `POST /api/notificar` en el puerto 5055? |
-| P-03 | Conexión del `.exe` | ¿La URL de la API viene incluida en el `.exe` descargado o el Administrador la ingresa al activar? |
-| P-04 | Token local | ¿Cómo se guarda el token en el equipo (por ejemplo, cifrado por usuario o por máquina)? |
 | P-07 | Estadísticas | El acceso ya quedó definido (solo Administrador). Falta confirmar qué indicadores de la sección 10 entran en la v2. |
 | P-08 | Entrega del token | ¿El Administrador ve el token en su panel o Root se lo entrega fuera del sistema? |
 | P-09 | Sesión web | Formato del token de sesión (JWT u opaco guardado en BD) y su expiración. |
 | P-10 | Despacho programado | ¿Se evalúa en cada heartbeat o con una tarea programada (cron) en el servidor? |
-| P-11 | Heartbeat | Intervalo del heartbeat y si lo configura la API. |
 | P-12 | Cupo agotado | Código HTTP y mensaje para el rechazo por cupo agotado. |
-| P-13 | Contador diario | ¿El conteo de saltos y posposiciones se reinicia a medianoche según la hora del PC o la del servidor? |
 | P-15 | Valor por defecto en el esquema | `configuraciones_pausa.max_saltos_dia` tiene `DEFAULT 1` en `schema_v2_mysql.sql` y lo usa el dato semilla. ¿Se quita el `DEFAULT` para que la base también exija definirlo? |
 
 **Resueltos el 2026-12-09:**
 
 - **P-01:** la pausa forzada se puede saltar (según `max_saltos_dia`) y también se puede posponer (RF-ESC-09, RF-ESC-14).
+- **P-02:** entrega solo por *heartbeat* saliente desde el `.exe` hacia la API (se elimina el puerto local 5055).
+- **P-03:** al instalarse incluye los datos iniciales (`api.json`); si el Administrador desvincula/borra el equipo desde la web, el `.exe` lo detecta en el *heartbeat*, borra activación/caché y vuelve a pedir la API y el token.
+- **P-04:** el token se guarda cifrado con Windows DPAPI (`ProtectedData` / `CurrentUser`) en `%LOCALAPPDATA%\PausasActivas\activacion.dat`.
 - **P-05:** se guarda la última configuración recibida (RF-ESC-02).
 - **P-06:** `max_saltos_dia` es una configuración obligatoria sin rango de negocio (RF-API-10).
 - **P-07 (parcial):** tabla `eventos_pausa` creada, eventos sin conexión reenviados con `evento_uuid`, y el dashboard lo ve **solo el Administrador**. Sigue pendiente confirmar qué indicadores entran en la v2.
+- **P-11:** intervalo de *heartbeat* de `15 s` por defecto, ajustable dinámicamente si la API envía `intervalo_heartbeat_segundos`.
+- **P-13:** el conteo diario de saltos se reinicia a medianoche (`00:00`) según la hora local del PC (`estado.json`).
 - **P-14:** la caché local dura indefinidamente hasta que la API envíe una actualización o rechace el token (RF-ESC-02).
 
 ---

@@ -1,0 +1,35 @@
+[
+  {
+    "id": 1,
+    "nombre": "Manufacturas Andinas S.A.S.",
+    "nit": "900.412.889-3",
+    "contacto_nombre": "Natalia Gómez Arango",
+    "contacto_email": "sst@manufacturasandinas.co",
+    "servicio_activo": 1,
+    "motivo_suspension": null,
+    "creado_en": "2026-10-14 08:20:00",
+    "actualizado_en": "2026-12-08 16:40:00"
+  },
+  {
+    "id": 2,
+    "nombre": "Logística del Valle S.A.",
+    "nit": "890.305.114-7",
+    "contacto_nombre": "Camilo Restrepo Vélez",
+    "contacto_email": "ti.sst@logisticadelvalle.co",
+    "servicio_activo": 1,
+    "motivo_suspension": null,
+    "creado_en": "2026-11-02 09:15:00",
+    "actualizado_en": "2026-12-09 11:05:00"
+  },
+  {
+    "id": 3,
+    "nombre": "Servicios Integrales del Caribe Ltda.",
+    "nit": "901.078.542-1",
+    "contacto_nombre": "Diana Marcela Pineda",
+    "contacto_email": "coordinacion.sst@sicaribe.co",
+    "servicio_activo": 0,
+    "motivo_suspension": "Renovación anual de licencia SST pendiente de orden de compra.",
+    "creado_en": "2026-09-19 14:00:00",
+    "actualizado_en": "2026-12-05 17:30:00"
+  }
+]

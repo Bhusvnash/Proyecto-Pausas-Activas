@@ -2,62 +2,82 @@ using PausasActivas.Nucleo;
 
 namespace PausasActivas.Presentacion;
 
+/// <summary>
+/// Ventana de activación con token y diagnóstico de estado del equipo en v2 (RF-ESC-01, RF-ESC-02, RF-ESC-04).
+/// </summary>
 internal sealed class VentanaEstadoConexion : Form
 {
-    private readonly Func<ConfiguracionApp> _obtenerConfig;
-    private readonly Func<ConfiguracionApi> _obtenerApiConfig;
-    private readonly Func<string, string, Task<(bool Conectado, bool Registrado, string Mensaje)>> _verificarYGuardar;
-    private readonly Func<Task<(bool Ok, string Mensaje)>> _probarAlerta;
+    private readonly Func<(EstadoClienteApi Estado, string Detalle, string UrlBase, bool EstaActivado)> _obtenerEstadoCliente;
+    private readonly Func<ConfiguracionApp?> _obtenerConfig;
+    private readonly Func<int> _obtenerSaltosRestantesHoy;
+    private readonly Func<string, string, Task<ResultadoActivacion>> _activarEquipo;
+    private readonly Func<Task<bool>> _sincronizarAhora;
 
     private readonly Label _lblEstadoBadge = new();
     private readonly Label _lblEstadoDetalle = new();
     private readonly TextBox _txtUrlApi = new();
-    private readonly TextBox _txtApiKey = new();
+    private readonly TextBox _txtToken = new();
+    private readonly CheckBox _chkMostrarToken = new();
     private readonly Label _lblResumenConfig = new();
-    private readonly Button _btnVerificar = new();
-    private readonly Button _btnGuardarConectar = new();
-    private readonly Button _btnProbarAlerta = new();
+    private readonly Button _btnActivar = new();
+    private readonly Button _btnSincronizar = new();
     private readonly Button _btnOcultar = new();
     private bool _cierreDefinitivo;
 
     public VentanaEstadoConexion(
-        Func<ConfiguracionApp> obtenerConfig,
-        Func<ConfiguracionApi> obtenerApiConfig,
-        Func<string, string, Task<(bool Conectado, bool Registrado, string Mensaje)>> verificarYGuardar,
-        Func<Task<(bool Ok, string Mensaje)>> probarAlerta)
+        Func<(EstadoClienteApi Estado, string Detalle, string UrlBase, bool EstaActivado)> obtenerEstadoCliente,
+        Func<ConfiguracionApp?> obtenerConfig,
+        Func<int> obtenerSaltosRestantesHoy,
+        Func<string, string, Task<ResultadoActivacion>> activarEquipo,
+        Func<Task<bool>> sincronizarAhora)
     {
+        _obtenerEstadoCliente = obtenerEstadoCliente;
         _obtenerConfig = obtenerConfig;
-        _obtenerApiConfig = obtenerApiConfig;
-        _verificarYGuardar = verificarYGuardar;
-        _probarAlerta = probarAlerta;
+        _obtenerSaltosRestantesHoy = obtenerSaltosRestantesHoy;
+        _activarEquipo = activarEquipo;
+        _sincronizarAhora = sincronizarAhora;
 
         ConstruirInterfaz();
-        CargarDatosActuales();
+        RefrescarVista();
     }
 
-    public void MostrarYVerificar()
+    public void MostrarVentana(string? avisoPrioritario = null)
     {
-        CargarDatosActuales();
+        RefrescarVista();
+        if (!string.IsNullOrWhiteSpace(avisoPrioritario))
+        {
+            _lblEstadoDetalle.Text = avisoPrioritario;
+        }
+
         if (!Visible)
             Show();
 
         WindowState = FormWindowState.Normal;
         BringToFront();
         Activate();
-        _ = EjecutarVerificacionAsync(guardar: false);
     }
 
-    public void ActualizarResumen()
+    public void RefrescarVista()
     {
         if (IsDisposed)
             return;
 
         if (InvokeRequired)
         {
-            BeginInvoke(ActualizarResumen);
+            BeginInvoke(RefrescarVista);
             return;
         }
 
+        var (estado, detalle, urlBase, estaActivado) = _obtenerEstadoCliente();
+        if (string.IsNullOrWhiteSpace(_txtUrlApi.Text) && !string.IsNullOrWhiteSpace(urlBase))
+        {
+            _txtUrlApi.Text = urlBase;
+        }
+
+        _btnSincronizar.Enabled = estaActivado;
+        _btnActivar.Text = estaActivado ? "Reactivar / Cambiar token" : "Activar equipo";
+
+        AplicarBadgeEstado(estado, detalle);
         CargarResumenConfig();
     }
 
@@ -79,90 +99,100 @@ internal sealed class VentanaEstadoConexion : Form
         base.OnFormClosing(e);
     }
 
-    private void CargarDatosActuales()
+    private void AplicarBadgeEstado(EstadoClienteApi estado, string detalle)
     {
-        var api = _obtenerApiConfig();
-        _txtUrlApi.Text = api.UrlBaseApi;
-        _txtApiKey.Text = api.ApiKey;
-        CargarResumenConfig();
-    }
-
-    private void CargarResumenConfig()
-    {
-        var cfg = _obtenerConfig();
-        var horas = string.Join(", ", cfg.HorasPausa.Select(h => h.ToString("HH:mm")));
-        var dias = string.Join(", ", cfg.DiasLaborables);
-        _lblResumenConfig.Text =
-            $"Versión: v{cfg.Version}   |   Duración: {cfg.DuracionSegundos} s   |   Posponer: {cfg.PosponerMinutos} min (máx. {cfg.MaxPosposiciones})\n" +
-            $"Horarios: {horas}\n" +
-            $"Días: {dias}";
-    }
-
-    private async Task EjecutarVerificacionAsync(bool guardar)
-    {
-        CambiarEstadoBotones(habilitados: false);
-        EstablecerEstadoVisual(null, "Verificando conexión con el servidor web…");
-
-        try
+        switch (estado)
         {
-            var url = guardar ? _txtUrlApi.Text.Trim() : _obtenerApiConfig().UrlBaseApi;
-            var key = guardar ? _txtApiKey.Text.Trim() : _obtenerApiConfig().ApiKey;
+            case EstadoClienteApi.Conectado:
+            case EstadoClienteApi.ConectadoSinConfiguracion:
+                _lblEstadoBadge.Text = "● CONECTADO";
+                _lblEstadoBadge.BackColor = Color.FromArgb(228, 240, 230);
+                _lblEstadoBadge.ForeColor = Color.FromArgb(27, 77, 50);
+                break;
 
-            var (conectado, registrado, mensaje) = await _verificarYGuardar(url, key);
-            CargarDatosActuales();
+            case EstadoClienteApi.SinConexionConCache:
+            case EstadoClienteApi.SinConexionSinConfiguracion:
+                _lblEstadoBadge.Text = "● SIN CONEXIÓN (CACHÉ)";
+                _lblEstadoBadge.BackColor = Color.FromArgb(239, 230, 208);
+                _lblEstadoBadge.ForeColor = Color.FromArgb(95, 72, 22);
+                break;
 
-            if (conectado && registrado)
-            {
-                EstablecerEstadoVisual(true, $"Conectado y vinculado con la web · {mensaje}");
-            }
-            else if (conectado)
-            {
-                EstablecerEstadoVisual(true, $"Conectado con la web (aviso: no se pudo registrar el PC) · {mensaje}");
-            }
-            else
-            {
-                EstablecerEstadoVisual(false, mensaje);
-            }
-        }
-        catch (Exception ex)
-        {
-            EstablecerEstadoVisual(false, $"Error al verificar conexión: {ex.Message}");
-        }
-        finally
-        {
-            CambiarEstadoBotones(habilitados: true);
-        }
-    }
+            case EstadoClienteApi.ServicioSuspendido:
+                _lblEstadoBadge.Text = "⊘ SERVICIO SUSPENDIDO";
+                _lblEstadoBadge.BackColor = Color.FromArgb(246, 228, 216);
+                _lblEstadoBadge.ForeColor = Color.FromArgb(145, 28, 28);
+                break;
 
-    private void EstablecerEstadoVisual(bool? ok, string detalle)
-    {
-        if (ok is true)
-        {
-            _lblEstadoBadge.Text = "● CONECTADO";
-            _lblEstadoBadge.BackColor = Color.FromArgb(228, 240, 230);
-            _lblEstadoBadge.ForeColor = Color.FromArgb(27, 77, 50);
-        }
-        else if (ok is false)
-        {
-            _lblEstadoBadge.Text = "○ SIN CONEXIÓN";
-            _lblEstadoBadge.BackColor = Color.FromArgb(246, 228, 216);
-            _lblEstadoBadge.ForeColor = Color.FromArgb(122, 46, 22);
-        }
-        else
-        {
-            _lblEstadoBadge.Text = "… VERIFICANDO";
-            _lblEstadoBadge.BackColor = Color.FromArgb(239, 230, 208);
-            _lblEstadoBadge.ForeColor = Color.FromArgb(74, 67, 59);
+            default:
+                _lblEstadoBadge.Text = "○ SIN ACTIVAR";
+                _lblEstadoBadge.BackColor = Color.FromArgb(246, 228, 216);
+                _lblEstadoBadge.ForeColor = Color.FromArgb(122, 46, 22);
+                break;
         }
 
         _lblEstadoDetalle.Text = detalle;
     }
 
-    private void CambiarEstadoBotones(bool habilitados)
+    private void CargarResumenConfig()
     {
-        _btnVerificar.Enabled = habilitados;
-        _btnGuardarConectar.Enabled = habilitados;
-        _btnProbarAlerta.Enabled = habilitados;
+        var cfg = _obtenerConfig();
+        if (cfg is null)
+        {
+            _lblResumenConfig.Text =
+                "Sin configuración activa en este momento.\n" +
+                "El equipo no mostrará pausas hasta estar activado con un token válido y recibir el horario desde la API.";
+            return;
+        }
+
+        var horas = string.Join(", ", cfg.HorasPausa.Select(h => h.ToString("HH:mm")));
+        var dias = string.Join(", ", cfg.DiasLaborables);
+        var saltosRestantes = _obtenerSaltosRestantesHoy();
+        _lblResumenConfig.Text =
+            $"Versión: v{cfg.Version}  |  Duración: {cfg.DuracionSegundos} s  |  Posponer: {cfg.PosponerMinutos} min (máx. {cfg.MaxPosposiciones})  |  Saltos hoy: {saltosRestantes}/{cfg.MaxSaltosDia}\n" +
+            $"Horarios: {horas}\n" +
+            $"Días: {dias}";
+    }
+
+    private async Task EjecutarActivacionAsync()
+    {
+        CambiarBotones(false);
+        _lblEstadoDetalle.Text = "Validando token y activando equipo con la API…";
+
+        try
+        {
+            var res = await _activarEquipo(_txtUrlApi.Text.Trim(), _txtToken.Text.Trim());
+            if (res.Exito)
+            {
+                _txtToken.Clear();
+            }
+            RefrescarVista();
+            _lblEstadoDetalle.Text = res.Mensaje;
+        }
+        finally
+        {
+            CambiarBotones(true);
+        }
+    }
+
+    private async Task EjecutarSincronizacionAsync()
+    {
+        CambiarBotones(false);
+        _lblEstadoDetalle.Text = "Sincronizando con el servidor…";
+        try
+        {
+            await _sincronizarAhora();
+            RefrescarVista();
+        }
+        finally
+        {
+            CambiarBotones(true);
+        }
+    }
+
+    private void CambiarBotones(bool habilitados)
+    {
+        _btnActivar.Enabled = habilitados;
+        _btnSincronizar.Enabled = habilitados && _obtenerEstadoCliente().EstaActivado;
     }
 
     private void ConstruirInterfaz()
@@ -171,11 +201,11 @@ internal sealed class VentanaEstadoConexion : Form
         var crema = Color.FromArgb(245, 247, 244);
         var borde = Color.FromArgb(212, 222, 215);
 
-        Text = $"Pausas Activas — Estado y conexión ({Environment.MachineName})";
+        Text = $"Pausas Activas — Activación y estado ({Environment.MachineName})";
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(680, 425);
+        ClientSize = new Size(680, 445);
         BackColor = crema;
         Font = new Font("Segoe UI", 9.5F);
 
@@ -192,7 +222,7 @@ internal sealed class VentanaEstadoConexion : Form
         });
         header.Controls.Add(new Label
         {
-            Text = "Conexión y pruebas SST",
+            Text = "Activación y sincronización SST",
             ForeColor = Color.FromArgb(196, 219, 206),
             Font = new Font("Segoe UI", 9.5F),
             Dock = DockStyle.Fill,
@@ -207,68 +237,59 @@ internal sealed class VentanaEstadoConexion : Form
             BackColor = crema
         };
 
-        // Tarjeta 1: Estado y servidor web
-        var cardWeb = CrearTarjeta("1. Conexión con el panel web (PHP)", 16, 14, 640, 175, borde);
+        var cardWeb = CrearTarjeta("1. Activación con token y conexión a la API", 16, 14, 640, 192, borde);
         _lblEstadoBadge.Location = new Point(16, 36);
         _lblEstadoBadge.AutoSize = true;
         _lblEstadoBadge.Padding = new Padding(10, 4, 10, 4);
         _lblEstadoBadge.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
 
         _lblEstadoDetalle.Location = new Point(16, 68);
-        _lblEstadoDetalle.Size = new Size(604, 24);
+        _lblEstadoDetalle.Size = new Size(608, 36);
         _lblEstadoDetalle.ForeColor = Color.FromArgb(74, 85, 78);
 
-        var lblUrl = new Label { Text = "URL del servidor web:", Location = new Point(16, 100), AutoSize = true };
-        _txtUrlApi.Location = new Point(16, 120);
-        _txtUrlApi.Size = new Size(270, 26);
+        var lblUrl = new Label { Text = "URL de la API:", Location = new Point(16, 108), AutoSize = true };
+        _txtUrlApi.Location = new Point(16, 128);
+        _txtUrlApi.Size = new Size(250, 26);
 
-        var lblKey = new Label { Text = "API Key:", Location = new Point(298, 100), AutoSize = true };
-        _txtApiKey.Location = new Point(298, 120);
-        _txtApiKey.Size = new Size(172, 26);
+        var lblToken = new Label { Text = "Token de la empresa (API Key):", Location = new Point(278, 108), AutoSize = true };
+        _txtToken.Location = new Point(278, 128);
+        _txtToken.Size = new Size(190, 26);
+        _txtToken.UseSystemPasswordChar = true;
 
-        _btnGuardarConectar.Text = "Guardar y conectar";
-        _btnGuardarConectar.Location = new Point(480, 118);
-        _btnGuardarConectar.Size = new Size(144, 30);
-        EstilizarBoton(_btnGuardarConectar, verde, Color.White, verde);
-        _btnGuardarConectar.Click += async (_, _) => await EjecutarVerificacionAsync(guardar: true);
+        _chkMostrarToken.Text = "Mostrar token";
+        _chkMostrarToken.Location = new Point(278, 158);
+        _chkMostrarToken.AutoSize = true;
+        _chkMostrarToken.CheckedChanged += (_, _) => _txtToken.UseSystemPasswordChar = !_chkMostrarToken.Checked;
 
-        cardWeb.Controls.AddRange([_lblEstadoBadge, _lblEstadoDetalle, lblUrl, _txtUrlApi, lblKey, _txtApiKey, _btnGuardarConectar]);
+        _btnActivar.Text = "Activar equipo";
+        _btnActivar.Location = new Point(478, 126);
+        _btnActivar.Size = new Size(146, 30);
+        EstilizarBoton(_btnActivar, verde, Color.White, verde);
+        _btnActivar.Click += async (_, _) => await EjecutarActivacionAsync();
 
-        // Tarjeta 2: Configuración activa
-        var cardCfg = CrearTarjeta("2. Configuración activa cargada", 16, 202, 640, 104, borde);
+        cardWeb.Controls.AddRange([_lblEstadoBadge, _lblEstadoDetalle, lblUrl, _txtUrlApi, lblToken, _txtToken, _chkMostrarToken, _btnActivar]);
+
+        var cardCfg = CrearTarjeta("2. Configuración recibida de la API", 16, 218, 640, 108, borde);
         _lblResumenConfig.Location = new Point(16, 34);
-        _lblResumenConfig.Size = new Size(604, 58);
+        _lblResumenConfig.Size = new Size(608, 62);
         _lblResumenConfig.ForeColor = Color.FromArgb(40, 52, 45);
         cardCfg.Controls.Add(_lblResumenConfig);
 
-        // Barra de botones inferior
-        _btnVerificar.Text = "Verificar conexión ahora";
-        _btnVerificar.Location = new Point(16, 320);
-        _btnVerificar.Size = new Size(185, 34);
-        EstilizarBoton(_btnVerificar, verde, Color.White, verde);
-        _btnVerificar.Click += async (_, _) => await EjecutarVerificacionAsync(guardar: false);
-
-        _btnProbarAlerta.Text = "Probar alerta SST aquí";
-        _btnProbarAlerta.Location = new Point(212, 320);
-        _btnProbarAlerta.Size = new Size(175, 34);
-        EstilizarBoton(_btnProbarAlerta, Color.White, verde, verde);
-        _btnProbarAlerta.Click += async (_, _) =>
-        {
-            var (ok, msg) = await _probarAlerta();
-            EstablecerEstadoVisual(ok, msg);
-        };
+        _btnSincronizar.Text = "Sincronizar ahora";
+        _btnSincronizar.Location = new Point(16, 340);
+        _btnSincronizar.Size = new Size(175, 34);
+        EstilizarBoton(_btnSincronizar, verde, Color.White, verde);
+        _btnSincronizar.Click += async (_, _) => await EjecutarSincronizacionAsync();
 
         _btnOcultar.Text = "Ocultar en bandeja";
-        _btnOcultar.Location = new Point(516, 320);
+        _btnOcultar.Location = new Point(516, 340);
         _btnOcultar.Size = new Size(140, 34);
         EstilizarBoton(_btnOcultar, Color.White, Color.FromArgb(90, 98, 92), borde);
         _btnOcultar.Click += (_, _) => Hide();
 
-        contenido.Controls.AddRange([cardWeb, cardCfg, _btnVerificar, _btnProbarAlerta, _btnOcultar]);
+        contenido.Controls.AddRange([cardWeb, cardCfg, _btnSincronizar, _btnOcultar]);
         Controls.Add(contenido);
         Controls.Add(header);
-
-        EstablecerEstadoVisual(null, "Listo para verificar conexión.");
     }
 
     private static Panel CrearTarjeta(string titulo, int x, int y, int ancho, int alto, Color borde)

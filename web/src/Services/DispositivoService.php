@@ -102,7 +102,7 @@ final class DispositivoService
         $this->dispositivos->updateHeartbeat($dispositivoId, $ipLocal, $versionReportada, $sesionDesbloqueada);
 
         $config = $this->configuraciones->findEffectiveForDevice($empresaId, $dispositivoId);
-        $configToSend = ($config !== null && Row::int($config, 'version') !== $versionReportada) ? $config : null;
+        $configToSend = ($config !== null && Row::int($config, 'version') > $versionReportada) ? $config : null;
 
         $mensajes = $this->mensajes->findDueForDevice($dispositivoId);
 

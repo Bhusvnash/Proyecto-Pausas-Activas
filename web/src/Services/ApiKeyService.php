@@ -73,11 +73,6 @@ final class ApiKeyService
             ? InputValidator::requiredInt($input, 'max_dispositivos', $errors, 1, 100000)
             : Row::int($current, 'max_dispositivos', 10);
 
-        $registrados = Row::int($current, 'dispositivos_registrados');
-        if (!isset($errors['max_dispositivos']) && $maxDispositivos < $registrados) {
-            $errors['max_dispositivos'] = "No puede ser menor a los dispositivos registrados ({$registrados}).";
-        }
-
         $estadoRaw = array_key_exists('estado', $input)
             ? InputValidator::requiredString($input, 'estado', $errors, 20)
             : Row::str($current, 'estado');

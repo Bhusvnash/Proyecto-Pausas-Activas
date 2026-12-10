@@ -26,9 +26,6 @@ final class UsuarioService
     public function listManaged(AuthUser $actor, ?int $filterEmpresaId): array
     {
         $targetRol = $this->targetRolFor($actor);
-        if ($actor->rol !== Rol::Root && $filterEmpresaId !== null && $filterEmpresaId !== $actor->empresaId) {
-            throw new HttpException(403, 'Acceso denegado a usuarios de otra empresa.');
-        }
         $empresaId = $actor->rol === Rol::Root ? $filterEmpresaId : $actor->empresaId;
         return $this->usuarios->listByRolAndEmpresa($targetRol, $empresaId);
     }
