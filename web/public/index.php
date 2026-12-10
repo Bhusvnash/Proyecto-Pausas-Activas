@@ -38,7 +38,7 @@ use App\Services\UsuarioService;
 /** @var array{
  *   app_env: string,
  *   cors_origin: string,
- *   db: array{host: string, port: int, name: string, user: string, pass: string},
+ *   db: array{host: string, port: int, name: string, user: string, pass: string, ssl_mode: string},
  *   session_ttl_hours: int,
  *   upload_dir: string,
  *   executable_path: string
@@ -46,9 +46,9 @@ use App\Services\UsuarioService;
  */
 $config = require dirname(__DIR__) . '/config/app.php';
 $cors = $config['cors_origin'];
-$request = Request::fromGlobals();
+$rawMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-if ($request->method === 'OPTIONS') {
+if (is_string($rawMethod) && strtoupper($rawMethod) === 'OPTIONS') {
     if (!headers_sent()) {
         http_response_code(204);
         header('Access-Control-Allow-Origin: ' . $cors);
@@ -59,6 +59,7 @@ if ($request->method === 'OPTIONS') {
 }
 
 try {
+    $request = Request::fromGlobals();
     $pdo = Database::connect($config['db']);
 
     $usuarioRepo = new UsuarioRepository($pdo);

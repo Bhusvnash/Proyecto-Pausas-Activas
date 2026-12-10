@@ -66,6 +66,12 @@ export default function UsuariosManager({ mode }) {
     loadData();
   }, [loadData]);
 
+  const empresaMap = useMemo(() => {
+    const m = new Map();
+    for (const emp of empresas) m.set(Number(emp.id), emp.nombre);
+    return m;
+  }, [empresas]);
+
   const filteredUsuarios = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     return usuarios.filter((u) => {
@@ -416,7 +422,13 @@ export default function UsuariosManager({ mode }) {
                         <div className="cell-primary">{u.nombre_completo}</div>
                         <div className="cell-sub mono">@{u.username}</div>
                       </td>
-                      {isRootMode ? <td>{u.empresa_nombre || `Empresa #${u.empresa_id}`}</td> : null}
+                      {isRootMode ? (
+                        <td>
+                          {u.empresa_nombre ||
+                            empresaMap.get(Number(u.empresa_id)) ||
+                            `Empresa #${u.empresa_id}`}
+                        </td>
+                      ) : null}
                       <td>{u.email || '—'}</td>
                       <td>
                         {activo ? (

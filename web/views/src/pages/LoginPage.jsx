@@ -143,10 +143,12 @@ export default function LoginPage() {
             </div>
           ) : null}
 
-          {USE_TEMP_MOCKS ? (
+          {import.meta.env.DEV || USE_TEMP_MOCKS ? (
             <div className="demo-presets">
               <div className="demo-presets-title">
-                Acceso rápido de prueba (datos JSON temporales):
+                {USE_TEMP_MOCKS
+                  ? 'Acceso rápido de prueba (datos JSON temporales):'
+                  : 'Cuentas sembradas para pruebas (clave: demo123):'}
               </div>
               <div className="demo-preset-list">
                 {DEMO_ACCOUNTS.map((acc) => (

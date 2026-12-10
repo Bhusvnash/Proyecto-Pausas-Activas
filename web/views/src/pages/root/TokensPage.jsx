@@ -11,8 +11,8 @@ import X from 'lucide-react/icons/x';
 import { apiClient } from '../../services/apiClient.js';
 
 function maskToken(tokenKey) {
-  if (!tokenKey || tokenKey.length < 14) return '••••••••••••••••';
-  return `${tokenKey.slice(0, 8)}••••••••••••${tokenKey.slice(-4)}`;
+  if (!tokenKey || tokenKey.length < 14) return '••••••••••';
+  return `${tokenKey.slice(0, 7)}••••••${tokenKey.slice(-4)}`;
 }
 
 export default function TokensPage() {

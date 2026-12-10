@@ -70,7 +70,7 @@ export default function EquiposPage() {
     let enLinea = 0;
     let desactualizados = 0;
     for (const d of dispositivos) {
-      if (isOnline(d.ultimo_heartbeat_en, now)) enLinea += 1;
+      if (isOnline(d.ultimo_heartbeat_en, now, d.segundos_desde_heartbeat)) enLinea += 1;
       if (!d.tiene_excepcion && configVersion && d.version_config_reportada < configVersion) {
         desactualizados += 1;
       }
@@ -341,7 +341,7 @@ export default function EquiposPage() {
                     {(() => {
                       const now = referenceNow();
                       return dispositivos.map((d) => {
-                      const online = isOnline(d.ultimo_heartbeat_en, now);
+                      const online = isOnline(d.ultimo_heartbeat_en, now, d.segundos_desde_heartbeat);
                       const outdated = !d.tiene_excepcion && configVersion && d.version_config_reportada < configVersion;
                       return (
                         <tr key={d.id} className={selected.has(d.id) ? 'row-selected' : undefined}>
@@ -373,7 +373,7 @@ export default function EquiposPage() {
                             ) : null}
                           </td>
                           <td>
-                            <div className="tabular">{relativeFrom(d.ultimo_heartbeat_en)}</div>
+                            <div className="tabular">{relativeFrom(d.ultimo_heartbeat_en, now, d.segundos_desde_heartbeat)}</div>
                             <div className="cell-sub mono">{d.ultimo_heartbeat_en || '—'}</div>
                           </td>
                           <td>

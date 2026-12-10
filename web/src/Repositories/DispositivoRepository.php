@@ -20,7 +20,12 @@ class DispositivoRepository
             'SELECT d.id, d.empresa_id, d.api_key_id, ak.etiqueta AS token_etiqueta,
                     d.nombre_equipo, d.huella_dispositivo, d.ip_local,
                     d.version_config_reportada, d.sesion_desbloqueada, d.comando_pendiente,
-                    d.ultimo_heartbeat_en, d.activo, d.registrado_en
+                    d.ultimo_heartbeat_en, d.activo, d.registrado_en,
+                    TIMESTAMPDIFF(SECOND, d.ultimo_heartbeat_en, NOW()) AS segundos_desde_heartbeat,
+                    EXISTS(
+                        SELECT 1 FROM configuraciones_pausa cp
+                        WHERE cp.empresa_id = d.empresa_id AND cp.dispositivo_id = d.id
+                    ) AS tiene_excepcion
              FROM dispositivos d
              INNER JOIN api_keys ak ON ak.id = d.api_key_id
              WHERE d.empresa_id = :empresa_id

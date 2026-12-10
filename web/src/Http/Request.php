@@ -50,10 +50,9 @@ final class Request
         $raw = file_get_contents('php://input');
         $body = [];
         if (is_string($raw) && trim($raw) !== '') {
-            $decoded = json_decode($raw, true);
-            if (is_array($decoded)) {
-                /** @var array<string, mixed> $decoded */
-                $body = $decoded;
+            $contentType = strtolower($headers['content-type'] ?? '');
+            if ($contentType === '' || str_contains($contentType, 'application/json')) {
+                $body = self::parseJsonBody($raw);
             }
         } elseif ($_POST !== []) {
             /** @var array<string, mixed> $post */
@@ -68,6 +67,24 @@ final class Request
         $files = $_FILES;
 
         return new self($method, $normalizedPath, $headers, $query, $body, $files);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function parseJsonBody(string $raw): array
+    {
+        if (trim($raw) === '') {
+            return [];
+        }
+
+        $decoded = json_decode($raw, true);
+        if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
+            throw new HttpException(400, 'JSON inválido en el cuerpo de la petición.');
+        }
+
+        /** @var array<string, mixed> $decoded */
+        return $decoded;
     }
 
     public function header(string $name): ?string

@@ -23,7 +23,8 @@ function rangeDates(rangeId, custom) {
   const end = referenceNow();
   const start = new Date(end);
   start.setDate(start.getDate() - r.days);
-  return { desde: isoDate(start), hasta: isoDate(end) };
+  // Sin tope superior `hasta` en rangos relativos para no excluir registros de hoy cuando el servidor MySQL opera en UTC/+1
+  return { desde: isoDate(start), hasta: '' };
 }
 
 function pctTone(pct) {
@@ -47,11 +48,11 @@ const TrendChart = memo(function TrendChart({ points }) {
   }
   const W = 560;
   const H = 210;
-  const pad = { l: 36, r: 12, t: 12, b: 28 };
+  const pad = { l: 36, r: 26, t: 12, b: 28 };
   const iw = W - pad.l - pad.r;
   const ih = H - pad.t - pad.b;
   const x = (i) => pad.l + (points.length === 1 ? iw / 2 : (i / (points.length - 1)) * iw);
-  const y = (v) => pad.t + ih - (v / 100) * ih;
+  const y = (v) => pad.t + ih - (Number(v) / 100) * ih;
   const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.porcentaje_cumplimiento).toFixed(1)}`).join(' ');
   const labelEvery = Math.max(1, Math.ceil(points.length / 7));
 
@@ -241,7 +242,7 @@ export default function EstadisticasPage() {
     if (resultado) params.set('resultado', resultado);
     try {
       const res = await apiClient.get(`/api/estadisticas?${params.toString()}`);
-      startTransition(() => setData(res));
+      startTransition(() => setData(res.estadisticas || res));
       setFeedback(null);
     } catch (err) {
       setFeedback({ type: 'crit', text: err.message });
@@ -369,9 +370,9 @@ export default function EstadisticasPage() {
                 <span><b style={{ color: 'var(--crit-ink)' }}>{c.perdidas}</b> perdidas</span>
               </div>
               <div className="stack-bar" aria-hidden="true">
-                <i style={{ flex: c.cumplidas, background: 'var(--accent-pine)' }} />
-                <i style={{ flex: c.saltadas, background: '#b45309' }} />
-                <i style={{ flex: c.perdidas, background: 'var(--crit-solid)' }} />
+                <i style={{ flex: Number(c.cumplidas), background: 'var(--accent-pine)' }} />
+                <i style={{ flex: Number(c.saltadas), background: '#b45309' }} />
+                <i style={{ flex: Number(c.perdidas), background: 'var(--crit-solid)' }} />
               </div>
             </div>
             <div className="ledger-cell">
@@ -500,7 +501,7 @@ export default function EstadisticasPage() {
           <section className="ledger-strip" aria-label="Indicadores de mensajes">
             <div className="ledger-cell">
               <span className="ledger-label">Mensajes enviados</span>
-              <span className="ledger-value">{m.mensajes_por_tipo.notificacion + m.mensajes_por_tipo.alarma}</span>
+              <span className="ledger-value">{Number(m.mensajes_por_tipo.notificacion) + Number(m.mensajes_por_tipo.alarma)}</span>
               <span className="ledger-meta">{m.mensajes_por_tipo.notificacion} notificaciones · {m.mensajes_por_tipo.alarma} alarmas</span>
             </div>
             <div className="ledger-cell">

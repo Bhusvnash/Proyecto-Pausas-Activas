@@ -54,11 +54,24 @@ function validate(form, pendingUpload) {
   return errors;
 }
 
+function parseDiasSemana(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string' && raw.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
 function describeSchedule(m) {
   if (m.programacion_modo === 'inmediato') return 'Inmediato';
-  if (m.programacion_modo === 'una_vez') return `Una vez · ${String(m.fecha_hora_unica).slice(0, 16)}`;
-  const dias = (m.dias_semana || []).map((d) => DAY_SHORT[d] || d).join(', ');
-  return `Diario ${String(m.hora_diaria).slice(0, 5)} · ${dias}`;
+  if (m.programacion_modo === 'una_vez') return `Una vez · ${String(m.fecha_hora_unica || '').slice(0, 16)}`;
+  const dias = parseDiasSemana(m.dias_semana).map((d) => DAY_SHORT[d] || d).join(', ');
+  return `Diario ${String(m.hora_diaria || '').slice(0, 5)} · ${dias}`;
 }
 
 function PreviewNotificacion({ form, imageSrc }) {
@@ -609,8 +622,8 @@ export default function NotificacionesPage() {
               <tbody>
                 {historial.map((m) => {
                   const total = Number(m.total_destinatarios || 0);
-                  const ent = Number(m.entregados || 0);
-                  const conf = Number(m.confirmados || 0);
+                  const ent = Number(m.total_entregados ?? m.entregados ?? 0);
+                  const conf = Number(m.total_confirmados ?? m.confirmados ?? 0);
                   return (
                     <tr key={m.id}>
                       <td>

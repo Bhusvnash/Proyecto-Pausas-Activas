@@ -124,6 +124,7 @@ final class AuthService
             rol: $rol,
             nombreCompleto: Row::str($row, 'nombre_completo'),
             username: Row::str($row, 'username'),
+            empresaNombre: Row::nullableStr($row, 'empresa_nombre'),
         );
     }
 }

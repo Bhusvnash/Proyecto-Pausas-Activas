@@ -36,6 +36,7 @@ return [
         'name' => $env('DB_NAME', 'pausas_activas_sst'),
         'user' => $env('DB_USER', 'root'),
         'pass' => $env('DB_PASS', ''),
+        'ssl_mode' => $env('DB_SSL_MODE', 'Preferred'),
     ],
     'session_ttl_hours' => max(1, (int) $env('SESSION_TTL_HOURS', '24')),
     'upload_dir' => dirname(__DIR__) . DIRECTORY_SEPARATOR . $env('UPLOAD_DIR', 'storage/uploads'),

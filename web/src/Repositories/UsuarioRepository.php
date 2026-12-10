@@ -18,9 +18,10 @@ class UsuarioRepository
     public function findByUsername(string $username): ?array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, empresa_id, nombre_completo, username, email, password_hash, rol, activo
-             FROM usuarios
-             WHERE username = :username
+            'SELECT u.id, u.empresa_id, e.nombre AS empresa_nombre, u.nombre_completo, u.username, u.email, u.password_hash, u.rol, u.activo
+             FROM usuarios u
+             LEFT JOIN empresas e ON e.id = u.empresa_id
+             WHERE u.username = :username
              LIMIT 1'
         );
         $stmt->execute(['username' => $username]);

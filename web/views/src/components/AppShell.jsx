@@ -81,7 +81,12 @@ export default function AppShell() {
 
         <div className="sidebar-scope">
           <div className="scope-company">
-            <span>{user?.empresa_nombre || 'Gobierno Global Multi-Empresa'}</span>
+            <span>
+              {user?.empresa_nombre ||
+                (user?.rol === 'root'
+                  ? 'Gobierno Global Multi-Empresa'
+                  : `Empresa #${user?.empresa_id} · SG-SST`)}
+            </span>
             <span className="role-tag">{ROLE_LABELS[user?.rol] || user?.rol}</span>
           </div>
           <div className="scope-user">

@@ -19,15 +19,23 @@ export function parseSqlDate(value) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export function isOnline(heartbeat, now = referenceNow()) {
+export function isOnline(heartbeat, now = referenceNow(), segundosDesdeHeartbeat = undefined) {
+  if (segundosDesdeHeartbeat !== undefined && segundosDesdeHeartbeat !== null) {
+    return Number(segundosDesdeHeartbeat) <= ONLINE_THRESHOLD_MS / 1000;
+  }
   const d = parseSqlDate(heartbeat);
   return d ? now.getTime() - d.getTime() <= ONLINE_THRESHOLD_MS : false;
 }
 
-export function relativeFrom(value, now = referenceNow()) {
-  const d = parseSqlDate(value);
-  if (!d) return 'Sin reporte';
-  const diff = Math.max(0, Math.round((now.getTime() - d.getTime()) / 1000));
+export function relativeFrom(value, now = referenceNow(), segundosDesdeHeartbeat = undefined) {
+  let diff;
+  if (segundosDesdeHeartbeat !== undefined && segundosDesdeHeartbeat !== null) {
+    diff = Math.max(0, Math.round(Number(segundosDesdeHeartbeat)));
+  } else {
+    const d = parseSqlDate(value);
+    if (!d) return 'Sin reporte';
+    diff = Math.max(0, Math.round((now.getTime() - d.getTime()) / 1000));
+  }
   if (diff < 60) return `hace ${diff} s`;
   if (diff < 3600) return `hace ${Math.round(diff / 60)} min`;
   if (diff < 86400) return `hace ${Math.round(diff / 3600)} h`;

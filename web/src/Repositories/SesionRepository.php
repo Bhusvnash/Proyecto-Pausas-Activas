@@ -30,9 +30,10 @@ class SesionRepository
     public function findActiveUserByTokenHash(string $tokenHash): ?array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT u.id, u.empresa_id, u.nombre_completo, u.username, u.rol, u.activo
+            'SELECT u.id, u.empresa_id, e.nombre AS empresa_nombre, u.nombre_completo, u.username, u.rol, u.activo
              FROM sesiones_usuario s
              INNER JOIN usuarios u ON u.id = s.usuario_id
+             LEFT JOIN empresas e ON e.id = u.empresa_id
              WHERE s.token_hash = :token_hash
                AND s.expira_en > NOW()
                AND u.activo = 1

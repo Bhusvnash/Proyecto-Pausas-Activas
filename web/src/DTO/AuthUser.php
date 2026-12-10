@@ -14,16 +14,18 @@ final readonly class AuthUser
         public Rol $rol,
         public string $nombreCompleto,
         public string $username,
+        public ?string $empresaNombre = null,
     ) {}
 
     /**
-     * @return array{id: int, empresa_id: ?int, rol: string, nombre_completo: string, username: string}
+     * @return array{id: int, empresa_id: ?int, empresa_nombre: ?string, rol: string, nombre_completo: string, username: string}
      */
     public function toArray(): array
     {
         return [
             'id' => $this->id,
             'empresa_id' => $this->empresaId,
+            'empresa_nombre' => $this->empresaNombre,
             'rol' => $this->rol->value,
             'nombre_completo' => $this->nombreCompleto,
             'username' => $this->username,

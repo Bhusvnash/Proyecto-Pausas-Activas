@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T20:43:00-05:00",
+  "title": "Design System: Pausas Activas SST v2",
+  "extensions": {
+    "colorMeta": {
+      "accent-pine": {
+        "role": "primary",
+        "displayName": "Pino Institucional SST",
+        "canonical": "#1c4532",
+        "tonalRamp": ["#0e251a", "#143325", "#1c4532", "#275a42", "#3c785a", "#74a88d", "#bdd8ca", "#e3eee8"]
+      },
+      "crit-solid": {
+        "role": "secondary",
+        "displayName": "Bermellón de Alarma Crítica",
+        "canonical": "#911c1c",
+        "tonalRamp": ["#4a0d0d", "#751515", "#911c1c", "#b32929", "#cf5353", "#dfa29f", "#f3cfcd", "#fbe9e7"]
+      },
+      "bg-ground": {
+        "role": "neutral",
+        "displayName": "Papel Hueso Técnico",
+        "canonical": "#f7f6f1",
+        "tonalRamp": ["#18241e", "#394b42", "#506359", "#8a948b", "#bfb9a7", "#dcd8cb", "#edeae0", "#fcfbf8"]
+      }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Encabezado principal de módulo operativo (h1)." },
+      "title": { "displayName": "Title", "purpose": "Encabezados de sección, paneles y diálogos." },
+      "body": { "displayName": "Body", "purpose": "Texto operativo, formularios y celdas de tabla." },
+      "label": { "displayName": "Technical Mono", "purpose": "Tokens, IPs, versiones, fechas y conteos tabulares." }
+    },
+    "shadows": [
+      {
+        "name": "shadow-float",
+        "value": "0 16px 36px -8px rgba(24, 36, 30, 0.22)",
+        "purpose": "Exclusivo para diálogos modales de confirmación crítica sin borde perimetral."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Curva exponencial rápida (160ms–200ms) para apertura de cajones inline y cambios de estado."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "lg", "value": "980px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal del módulo sobre fondo pino institucional.",
+      "html": "<button class=\"ds-btn-primary\">Guardar horario global</button>",
+      "css": ".ds-btn-primary { background: #1c4532; color: #f5f7f4; padding: 9px 15px; border-radius: 8px; border: 1px solid #1c4532; font-family: 'Public Sans', sans-serif; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary:hover { background: #143325; } .ds-btn-primary:focus-visible { outline: 2px solid #1c4532; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Acción secundaria o de edición en fila sobre hoja clara.",
+      "html": "<button class=\"ds-btn-secondary\">Cupo / Editar</button>",
+      "css": ".ds-btn-secondary { background: #fcfbf8; color: #18241e; padding: 9px 15px; border-radius: 8px; border: 1px solid #bfb9a7; font-family: 'Public Sans', sans-serif; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-secondary:hover { background: #edeae0; } .ds-btn-secondary:focus-visible { outline: 2px solid #1c4532; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Campo de entrada estándar con validación por campo.",
+      "html": "<input class=\"ds-input\" type=\"text\" value=\"Manufacturas Andinas S.A.S.\" />",
+      "css": ".ds-input { background: #fcfbf8; color: #18241e; padding: 9px 12px; border-radius: 8px; border: 1px solid #bfb9a7; font-family: 'Public Sans', sans-serif; font-size: 0.875rem; width: 260px; } .ds-input:hover { border-color: #394b42; } .ds-input:focus-visible { outline: 2px solid #1c4532; outline-offset: 2px; }"
+    },
+    {
+      "name": "Semantic Seal",
+      "kind": "chip",
+      "refersTo": "seal-ok",
+      "description": "Sello auditable de estado de servicio, licencia o cumplimiento.",
+      "html": "<span class=\"ds-seal-ok\">Servicio activo</span>",
+      "css": ".ds-seal-ok { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: #e2f1ea; color: #135035; border: 1px solid #9bc4b0; font-family: 'Public Sans', sans-serif; font-size: 0.75rem; font-weight: 600; }"
+    },
+    {
+      "name": "Ledger Strip Cell",
+      "kind": "card",
+      "refersTo": "sheet",
+      "description": "Banda horizontal de indicadores clave separada por reglas de 1px.",
+      "html": "<div class=\"ds-strip\"><div class=\"ds-cell\"><span class=\"ds-lbl\">Cupo de equipos</span><span class=\"ds-val\">5 / 15</span><span class=\"ds-meta\">10 cupos libres</span></div></div>",
+      "css": ".ds-strip { background: #fcfbf8; border: 1px solid #dcd8cb; border-radius: 12px; display: inline-flex; } .ds-cell { padding: 16px 20px; display: flex; flex-direction: column; gap: 6px; font-family: 'Public Sans', sans-serif; } .ds-lbl { font-size: 0.75rem; font-weight: 600; color: #394b42; } .ds-val { font-size: 1.5rem; font-weight: 700; color: #18241e; font-variant-numeric: tabular-nums; } .ds-meta { font-size: 0.75rem; color: #506359; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "La Bitácora Auditable SG-SST",
+    "overview": "El sistema visual traduce la precisión documental de un expediente técnico ISO 45001 / SG-SST colombiano a una superficie operativa moderna. Está diseñado para coordinadores de Seguridad y Salud en el Trabajo, administradores TI y operadores bajo iluminación diurna de oficina, priorizando legibilidad inmediata, jerarquía tabular sin ruido ornamental y correspondencia visual directa con las ventanas reales del agente Windows.",
+    "keyCharacteristics": [
+      "Papel técnico hueso cálido (#f7f6f1) y hojas bond (#fcfbf8) contrastadas contra un riel institucional en pino profundo (#173828).",
+      "Elevación estructural por capas tonales y reglas nítidas de 1px (#dcd8cb), reservando sombras exclusivamente para diálogos modales de confirmación crítica.",
+      "Tipografía única de trabajo (Public Sans) en escala fija rem acompañada por JetBrains Mono estrictamente para datos técnicos, tokens, IPs y cifras tabulares.",
+      "Sellos semánticos planos de alto contraste para distinguir cumplimiento, precaución y alarmas urgentes a simple vista."
+    ],
+    "rules": [
+      {
+        "name": "The Tinted Neutral Rule",
+        "body": "Ningún texto secundario ni superficie usa gris puro acromático; todos los neutros conservan un matiz mineral cálido o pino para mantener cohesión cromática.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Alarm Rule",
+        "body": "El rojo bermellón (#911c1c) jamás se usa como acento decorativo; su aparición significa siempre corte de servicio, acción destructiva o alarma SST a pantalla completa.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed Scale Rule",
+        "body": "En pantallas operativas la escala tipográfica es fija en rem (ratio ~1.18), nunca fluida con clamp(), garantizando densidad predecible en monitores de escritorio.",
+        "section": "typography"
+      },
+      {
+        "name": "The Honest Monospace Rule",
+        "body": "JetBrains Mono solo se aplica a tokens, IPs, huellas, versiones, fechas y conteos tabulares, nunca como disfraz estético en subtítulos o botones.",
+        "section": "typography"
+      },
+      {
+        "name": "The Single Elevation Declaration Rule",
+        "body": "Cada contenedor declara su límite una sola vez: o borde estructural de 1px sobre hoja plana, o sombra con desplazamiento vertical en superposiciones flotantes, nunca ambos a la vez.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do usar bandas horizontales .ledger-strip divididas por reglas de 1px y tablas .ledger-table para presentar métricas y listados densos sin anidar tarjetas.",
+      "Do aplicar font-variant-numeric: tabular-nums en todo conteo, porcentaje, hora, cupo (usados / máximo) y tabla estadística.",
+      "Do preferir formularios desplegables en línea (.inline-drawer) para altas y ediciones, reservando los modales para confirmaciones destructivas con foco protegido."
+    ],
+    "donts": [
+      "Don't colocar etiquetas pequeñas en mayúsculas (kickers o eyebrows) encima de los encabezados h1, h2 o h3.",
+      "Don't usar barras de color en un solo borde (border-left) sobre cajas redondeadas ni combinar borde de 1px con sombra difusa (ghost cards).",
+      "Don't exponer tokens, direcciones IP ni huellas de dispositivo en vistas accesibles al rol empleado."
+    ]
+  }
+}
