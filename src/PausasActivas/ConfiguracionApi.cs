@@ -1,83 +1,53 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using PausasActivas.Nucleo;
 
 namespace PausasActivas;
 
+/// <summary>
+/// Datos iniciales instalados junto al ejecutable (api.json) para prellenar la URL de la API
+/// y, si el instalador incluye un token inicial, activar el equipo en el primer arranque (P-03).
+/// </summary>
 internal sealed record ConfiguracionApi(
     string UrlBaseApi,
-    string ApiKey,
-    int PuertoEscuchaLocal,
-    bool EscucharEnTodasLasInterfaces,
-    string UrlNotificacionPublica,
-    int IntervaloRespaldoSegundos,
-    int TimeoutSegundos,
-    int IntervaloHeartbeatSegundos = 10)
+    string TokenInicial,
+    int IntervaloHeartbeatSegundos,
+    int TimeoutSegundos)
 {
     public static ConfiguracionApi PorDefecto { get; } = new(
         UrlBaseApi: "",
-        ApiKey: "",
-        PuertoEscuchaLocal: 5055,
-        EscucharEnTodasLasInterfaces: true,
-        UrlNotificacionPublica: "",
-        IntervaloRespaldoSegundos: 300,
-        TimeoutSegundos: 5,
-        IntervaloHeartbeatSegundos: 10);
+        TokenInicial: "",
+        IntervaloHeartbeatSegundos: ConstantesPausa.IntervaloHeartbeatSegundosPorDefecto,
+        TimeoutSegundos: 8);
 
-    public bool EstaHabilitada =>
-        !string.IsNullOrWhiteSpace(UrlBaseApi) &&
-        Uri.TryCreate(UrlBaseApi.TrimEnd('/') + "/", UriKind.Absolute, out var uri) &&
+    public static bool EsUrlHttpValida(string? url) =>
+        !string.IsNullOrWhiteSpace(url) &&
+        Uri.TryCreate(url.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var uri) &&
         (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
-    public string ResolverUrlNotificacion(int puertoReal)
-    {
-        if (!string.IsNullOrWhiteSpace(UrlNotificacionPublica))
-            return UrlNotificacionPublica.Trim();
-
-        var host = "127.0.0.1";
-        if (EscucharEnTodasLasInterfaces &&
-            Uri.TryCreate(UrlBaseApi, UriKind.Absolute, out var uriApi) &&
-            !uriApi.IsLoopback)
-        {
-            host = ObtenerIpLocalSaliente(uriApi.Host) ?? host;
-        }
-
-        return $"http://{host}:{puertoReal}/api/notificar";
-    }
-
-    private static string? ObtenerIpLocalSaliente(string hostRemoto)
+    public static string? ObtenerIpLocal()
     {
         try
         {
             using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0);
-            socket.Connect(hostRemoto, 80);
+            socket.Connect("8.8.8.8", 80);
             return (socket.LocalEndPoint as IPEndPoint)?.Address.ToString();
         }
         catch
         {
-            return null;
+            try
+            {
+                return Dns.GetHostEntry(Dns.GetHostName())
+                    .AddressList
+                    .FirstOrDefault(ip => ip.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ip))
+                    ?.ToString();
+            }
+            catch
+            {
+                return null;
+            }
         }
-    }
-
-    public static string? ObtenerIpLan() =>
-        ObtenerIpLocalSaliente("8.8.8.8") ?? ObtenerIpLocalSaliente("192.168.1.1");
-
-    public void Guardar(string ruta)
-    {
-        var dto = new
-        {
-            urlBaseApi = UrlBaseApi,
-            apiKey = ApiKey,
-            puertoEscuchaLocal = PuertoEscuchaLocal,
-            escucharEnTodasLasInterfaces = EscucharEnTodasLasInterfaces,
-            urlNotificacionPublica = UrlNotificacionPublica,
-            intervaloRespaldoSegundos = IntervaloRespaldoSegundos,
-            timeoutSegundos = TimeoutSegundos,
-            intervaloHeartbeatSegundos = IntervaloHeartbeatSegundos
-        };
-
-        var json = JsonSerializer.Serialize(dto, new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(ruta, json);
     }
 
     public static ConfiguracionApi Leer(string ruta)
@@ -97,20 +67,44 @@ internal sealed record ConfiguracionApi(
             if (raiz.ValueKind != JsonValueKind.Object)
                 return PorDefecto;
 
+            var url = LeerString(raiz, "urlBaseApi", "").TrimEnd('/');
+            var token = LeerString(raiz, "token", "");
+            if (string.IsNullOrWhiteSpace(token))
+                token = LeerString(raiz, "apiKey", "");
+
             return new ConfiguracionApi(
-                UrlBaseApi: LeerString(raiz, "urlBaseApi", "").TrimEnd('/'),
-                ApiKey: LeerString(raiz, "apiKey", ""),
-                PuertoEscuchaLocal: LeerInt(raiz, "puertoEscuchaLocal", 5055, 1, 65535),
-                EscucharEnTodasLasInterfaces: LeerBool(raiz, "escucharEnTodasLasInterfaces", false),
-                UrlNotificacionPublica: LeerString(raiz, "urlNotificacionPublica", ""),
-                IntervaloRespaldoSegundos: LeerInt(raiz, "intervaloRespaldoSegundos", 300, 10, 86400),
-                TimeoutSegundos: LeerInt(raiz, "timeoutSegundos", 5, 1, 60),
-                IntervaloHeartbeatSegundos: LeerInt(raiz, "intervaloHeartbeatSegundos", 10, 5, 300));
+                UrlBaseApi: url,
+                TokenInicial: token,
+                IntervaloHeartbeatSegundos: LeerInt(
+                    raiz,
+                    "intervaloHeartbeatSegundos",
+                    ConstantesPausa.IntervaloHeartbeatSegundosPorDefecto,
+                    5,
+                    300),
+                TimeoutSegundos: LeerInt(raiz, "timeoutSegundos", 8, 2, 60));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            System.Diagnostics.Debug.WriteLine($"No se pudo leer api.json: {ex.Message}");
             return PorDefecto;
+        }
+    }
+
+    public static void GuardarUrlBase(string ruta, string urlBaseApi, int intervaloHeartbeatSegundos = ConstantesPausa.IntervaloHeartbeatSegundosPorDefecto)
+    {
+        try
+        {
+            var dto = new
+            {
+                urlBaseApi = urlBaseApi.Trim().TrimEnd('/'),
+                intervaloHeartbeatSegundos = Math.Clamp(intervaloHeartbeatSegundos, 5, 300),
+                timeoutSegundos = 8
+            };
+            var json = JsonSerializer.Serialize(dto, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(ruta, json);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine($"No se pudo actualizar api.json: {ex.Message}");
         }
     }
 
@@ -119,16 +113,8 @@ internal sealed record ConfiguracionApi(
             ? (el.GetString() ?? defecto).Trim()
             : defecto;
 
-    private static int LeerInt(JsonElement raiz, string prop, int defecto, int min, int max)
-    {
-        if (!raiz.TryGetProperty(prop, out var el) || el.ValueKind != JsonValueKind.Number || !el.TryGetInt32(out var val))
-            return defecto;
-
-        return Math.Clamp(val, min, max);
-    }
-
-    private static bool LeerBool(JsonElement raiz, string prop, bool defecto) =>
-        raiz.TryGetProperty(prop, out var el) && (el.ValueKind == JsonValueKind.True || el.ValueKind == JsonValueKind.False)
-            ? el.GetBoolean()
+    private static int LeerInt(JsonElement raiz, string prop, int defecto, int min, int max) =>
+        raiz.TryGetProperty(prop, out var el) && el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out var val)
+            ? Math.Clamp(val, min, max)
             : defecto;
 }

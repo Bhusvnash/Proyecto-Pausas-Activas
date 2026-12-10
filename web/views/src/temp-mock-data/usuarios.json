@@ -1,0 +1,86 @@
+[
+  {
+    "id": 1,
+    "empresa_id": null,
+    "empresa_nombre": null,
+    "nombre_completo": "Superusuario Root",
+    "username": "root_sistema",
+    "email": "root@pausas-sst.local",
+    "rol": "root",
+    "activo": 1,
+    "ultimo_login_en": "2026-12-09 18:10:00",
+    "creado_en": "2026-10-01 08:00:00"
+  },
+  {
+    "id": 2,
+    "empresa_id": 1,
+    "empresa_nombre": "Manufacturas Andinas S.A.S.",
+    "nombre_completo": "Natalia Gómez Arango",
+    "username": "admin_demo",
+    "email": "sst@manufacturasandinas.co",
+    "rol": "administrador",
+    "activo": 1,
+    "ultimo_login_en": "2026-12-09 17:52:00",
+    "creado_en": "2026-10-14 08:25:00"
+  },
+  {
+    "id": 3,
+    "empresa_id": 1,
+    "empresa_nombre": "Manufacturas Andinas S.A.S.",
+    "nombre_completo": "Julián Esteban Mora",
+    "username": "empleado_demo",
+    "email": "auxiliar.sst@manufacturasandinas.co",
+    "rol": "empleado",
+    "activo": 1,
+    "ultimo_login_en": "2026-12-09 16:30:00",
+    "creado_en": "2026-10-18 10:15:00"
+  },
+  {
+    "id": 4,
+    "empresa_id": 1,
+    "empresa_nombre": "Manufacturas Andinas S.A.S.",
+    "nombre_completo": "Laura Sofía Cárdenas",
+    "username": "lcardenas_sst",
+    "email": "ergonomia@manufacturasandinas.co",
+    "rol": "empleado",
+    "activo": 1,
+    "ultimo_login_en": "2026-12-08 15:12:00",
+    "creado_en": "2026-11-03 09:00:00"
+  },
+  {
+    "id": 5,
+    "empresa_id": 1,
+    "empresa_nombre": "Manufacturas Andinas S.A.S.",
+    "nombre_completo": "Andrés Felipe Salazar",
+    "username": "asalazar_sst",
+    "email": "asalazar@manufacturasandinas.co",
+    "rol": "empleado",
+    "activo": 0,
+    "ultimo_login_en": "2026-11-21 11:40:00",
+    "creado_en": "2026-10-22 14:10:00"
+  },
+  {
+    "id": 6,
+    "empresa_id": 2,
+    "empresa_nombre": "Logística del Valle S.A.",
+    "nombre_completo": "Camilo Restrepo Vélez",
+    "username": "admin_logvalle",
+    "email": "ti.sst@logisticadelvalle.co",
+    "rol": "administrador",
+    "activo": 1,
+    "ultimo_login_en": "2026-12-09 14:05:00",
+    "creado_en": "2026-11-02 09:20:00"
+  },
+  {
+    "id": 7,
+    "empresa_id": 3,
+    "empresa_nombre": "Servicios Integrales del Caribe Ltda.",
+    "nombre_completo": "Diana Marcela Pineda",
+    "username": "admin_sicaribe",
+    "email": "coordinacion.sst@sicaribe.co",
+    "rol": "administrador",
+    "activo": 0,
+    "ultimo_login_en": "2026-12-04 17:10:00",
+    "creado_en": "2026-09-19 14:10:00"
+  }
+]
