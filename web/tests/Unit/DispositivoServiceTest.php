@@ -303,4 +303,115 @@ final class DispositivoServiceTest extends TestCase
             $this->assertSame(404, $e->statusCode);
         }
     }
+
+    public function testReportDeliveryMarksDeliveredAndConfirmed(): void
+    {
+        $apiKeyRepo = $this->createMock(ApiKeyRepository::class);
+        $apiKeyRepo->method('findByTokenKey')->willReturn([
+            'id' => 1,
+            'empresa_id' => 4,
+            'estado' => 'activo',
+            'expira_en' => null,
+            'servicio_activo' => 1,
+        ]);
+
+        $dispRepo = $this->createMock(DispositivoRepository::class);
+        $dispRepo->method('findByTokenAndHuella')->with(1, 'HW-01')->willReturn([
+            'id' => 20,
+            'empresa_id' => 4,
+            'activo' => 1,
+        ]);
+
+        $mensajeRepo = $this->createMock(MensajeRepository::class);
+        $mensajeRepo->method('findDeliveryForDevice')->with(55, 20)->willReturn(['id' => 55]);
+        $mensajeRepo->expects($this->once())->method('markDelivered')->with(55);
+        $mensajeRepo->expects($this->once())->method('markConfirmed')->with(55);
+
+        $service = new DispositivoService(
+            $apiKeyRepo,
+            $dispRepo,
+            $this->createMock(ConfiguracionRepository::class),
+            $mensajeRepo,
+        );
+
+        $service->reportDeliveryStatus('tok_demo', 55, [
+            'huella_dispositivo' => 'HW-01',
+            'estado_entrega' => 'entregado',
+        ]);
+        $service->reportDeliveryStatus('tok_demo', 55, [
+            'huella_dispositivo' => 'HW-01',
+            'estado_entrega' => 'confirmado',
+        ]);
+    }
+
+    public function testReportDeliveryRejectsInvalidStatusWith422(): void
+    {
+        $apiKeyRepo = $this->createMock(ApiKeyRepository::class);
+        $apiKeyRepo->method('findByTokenKey')->willReturn([
+            'id' => 1,
+            'empresa_id' => 4,
+            'estado' => 'activo',
+            'expira_en' => null,
+            'servicio_activo' => 1,
+        ]);
+
+        $dispRepo = $this->createMock(DispositivoRepository::class);
+        $dispRepo->method('findByTokenAndHuella')->with(1, 'HW-01')->willReturn([
+            'id' => 20,
+            'empresa_id' => 4,
+            'activo' => 1,
+        ]);
+
+        $service = new DispositivoService(
+            $apiKeyRepo,
+            $dispRepo,
+            $this->createMock(ConfiguracionRepository::class),
+            $this->createMock(MensajeRepository::class),
+        );
+
+        $this->expectException(\App\Http\ValidationException::class);
+        $service->reportDeliveryStatus('tok_demo', 55, [
+            'huella_dispositivo' => 'HW-01',
+            'estado_entrega' => 'pendiente',
+        ]);
+    }
+
+    public function testReportDeliveryRejectsMissingOrForeignDeliveryWith404(): void
+    {
+        $apiKeyRepo = $this->createMock(ApiKeyRepository::class);
+        $apiKeyRepo->method('findByTokenKey')->willReturn([
+            'id' => 1,
+            'empresa_id' => 4,
+            'estado' => 'activo',
+            'expira_en' => null,
+            'servicio_activo' => 1,
+        ]);
+
+        $dispRepo = $this->createMock(DispositivoRepository::class);
+        $dispRepo->method('findByTokenAndHuella')->with(1, 'HW-01')->willReturn([
+            'id' => 20,
+            'empresa_id' => 4,
+            'activo' => 1,
+        ]);
+
+        $mensajeRepo = $this->createMock(MensajeRepository::class);
+        $mensajeRepo->method('findDeliveryForDevice')->with(99, 20)->willReturn(null);
+
+        $service = new DispositivoService(
+            $apiKeyRepo,
+            $dispRepo,
+            $this->createMock(ConfiguracionRepository::class),
+            $mensajeRepo,
+        );
+
+        try {
+            $service->reportDeliveryStatus('tok_demo', 99, [
+                'huella_dispositivo' => 'HW-01',
+                'estado_entrega' => 'entregado',
+            ]);
+            $this->fail('Debió rechazar con 404.');
+        } catch (HttpException $e) {
+            $this->assertSame(404, $e->statusCode);
+        }
+    }
 }
