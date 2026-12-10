@@ -2,12 +2,12 @@
 <#
 .SYNOPSIS
     Compila PausasActivas como un ejecutable único autocontenido (win-x64)
-    y lo coloca en web/descargas/PausasActivas.exe para descarga desde el panel web.
+    y lo coloca en api/descargas/PausasActivas.exe para descarga desde el panel web.
 #>
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path -Parent $PSScriptRoot
-$proyecto = Join-Path $raiz 'src\PausasActivas\PausasActivas.csproj'
-$destinoDir = Join-Path $raiz 'web\descargas'
+$proyecto = Join-Path $raiz 'escritorio\src\PausasActivas\PausasActivas.csproj'
+$destinoDir = Join-Path $raiz 'api\descargas'
 $tmpDir = Join-Path $destinoDir 'publish_tmp'
 
 Stop-Process -Name 'PausasActivas' -Force -ErrorAction SilentlyContinue

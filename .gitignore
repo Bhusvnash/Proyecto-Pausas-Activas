@@ -487,12 +487,12 @@ $RECYCLE.BIN/
 *.swp
 
 # PHP Web runtime storage
-web/storage/*.json
-web/descargas/*.exe
-web/descargas/publish_tmp/
+api/storage/*.json
+api/descargas/*.exe
+api/descargas/publish_tmp/
 
 # Compiled Windows service output (keep folder tracked)
 !/release/
 /release/*
 !/release/.gitkeep
-!/src/PausasActivas/Properties/PublishProfiles/Release.pubxml
+!/escritorio/src/PausasActivas/Properties/PublishProfiles/Release.pubxml
