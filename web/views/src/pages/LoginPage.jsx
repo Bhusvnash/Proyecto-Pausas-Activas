@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import ShieldCheck from 'lucide-react/icons/shield-check';
-import CheckCircle2 from 'lucide-react/icons/check-circle-2';
 import AlertCircle from 'lucide-react/icons/alert-circle';
+import Info from 'lucide-react/icons/info';
 import ArrowRight from 'lucide-react/icons/arrow-right';
 import { DEFAULT_ROUTE_BY_ROLE, useAuth } from '../context/AuthContext.jsx';
 import { USE_TEMP_MOCKS } from '../services/apiClient.js';
@@ -22,6 +21,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [generalError, setGeneralError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  const [showRecovery, setShowRecovery] = useState(false);
 
   if (isAuthenticated && user?.rol) {
     return <Navigate to={DEFAULT_ROUTE_BY_ROLE[user.rol] || '/horarios'} replace />;
@@ -57,54 +57,6 @@ export default function LoginPage() {
 
   return (
     <div className="login-shell">
-      <aside className="login-aside">
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div className="brand-mark" aria-hidden="true">
-              <ShieldCheck size={20} strokeWidth={1.85} />
-            </div>
-            <div>
-              <div className="brand-title">Pausas Activas SST</div>
-              <div className="brand-sub">Sistema Multi-Empresa v2.0</div>
-            </div>
-          </div>
-
-          <h1>Control ergonómico y cumplimiento verificable por computador</h1>
-          <p>
-            Gestione cupos licenciados por token, horarios obligatorios a pantalla completa,
-            notificaciones preventivas, alarmas críticas y evidencia auditable SG-SST.
-          </p>
-
-          <ul className="login-ledger-points">
-            <li>
-              <CheckCircle2 size={17} strokeWidth={1.85} style={{ flexShrink: 0, marginTop: 2 }} />
-              <span>
-                Configuración gobernada 100 % desde la API con sincronización automática por
-                heartbeat y caché resiliente ante caídas de red.
-              </span>
-            </li>
-            <li>
-              <CheckCircle2 size={17} strokeWidth={1.85} style={{ flexShrink: 0, marginTop: 2 }} />
-              <span>
-                Control estricto de saltos diarios (<span className="mono">max_saltos_dia</span>)
-                y posposiciones en pausas programadas y forzadas.
-              </span>
-            </li>
-            <li>
-              <CheckCircle2 size={17} strokeWidth={1.85} style={{ flexShrink: 0, marginTop: 2 }} />
-              <span>
-                Permisos aislados por rol y empresa para Root, Administrador TI/SST y Empleado
-                operador.
-              </span>
-            </li>
-          </ul>
-        </div>
-
-        <div style={{ fontSize: '0.78rem', color: 'var(--ink-on-dark-secondary)' }}>
-          Plataforma de Seguridad y Salud en el Trabajo · Agente Windows + Panel Web
-        </div>
-      </aside>
-
       <main className="login-main">
         <div className="login-box">
           <h2>Ingreso a la bitácora</h2>
@@ -165,7 +117,31 @@ export default function LoginPage() {
               <span>{submitting ? 'Verificando acceso...' : 'Iniciar sesión'}</span>
               <ArrowRight size={16} strokeWidth={1.85} aria-hidden="true" />
             </button>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn-link"
+                onClick={() => setShowRecovery((prev) => !prev)}
+              >
+                Recuperar contraseña
+              </button>
+            </div>
           </form>
+
+          {showRecovery ? (
+            <div className="notice notice-info" role="status" style={{ marginTop: 14, marginBottom: 0 }}>
+              <Info size={17} strokeWidth={1.85} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>
+                Para restablecer tu contraseña, solicita el cambio al administrador SST de tu empresa
+                o escribe a{' '}
+                <a href="mailto:bmarulandah@gmail.com?subject=Recuperaci%C3%B3n%20de%20contrase%C3%B1a">
+                  bmarulandah@gmail.com
+                </a>
+                .
+              </span>
+            </div>
+          ) : null}
 
           {USE_TEMP_MOCKS ? (
             <div className="demo-presets">

@@ -5,6 +5,7 @@ import AppShell from './components/AppShell.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 
 // vercel-react-best-practices: bundle-dynamic-imports (una vista por chunk)
+const LandingPage = lazy(() => import('./pages/LandingPage.jsx'));
 const EmpresasPage = lazy(() => import('./pages/root/EmpresasPage.jsx'));
 const TokensPage = lazy(() => import('./pages/root/TokensPage.jsx'));
 const AdministradoresPage = lazy(() => import('./pages/root/AdministradoresPage.jsx'));
@@ -40,12 +41,13 @@ function RequireAuth({ children }) {
 
 function HomeRedirect() {
   const { user } = useAuth();
-  return <Navigate to={user ? DEFAULT_ROUTE_BY_ROLE[user.rol] : '/login'} replace />;
+  return <Navigate to={user ? DEFAULT_ROUTE_BY_ROLE[user.rol] : '/'} replace />;
 }
 
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<Suspense fallback={pageFallback}><LandingPage /></Suspense>} />
       <Route path="/login" element={<LoginPage />} />
       <Route
         element={
