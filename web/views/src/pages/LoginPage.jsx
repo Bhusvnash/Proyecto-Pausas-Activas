@@ -3,6 +3,8 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import AlertCircle from 'lucide-react/icons/alert-circle';
 import Info from 'lucide-react/icons/info';
 import ArrowRight from 'lucide-react/icons/arrow-right';
+import Eye from 'lucide-react/icons/eye';
+import EyeOff from 'lucide-react/icons/eye-off';
 import { DEFAULT_ROUTE_BY_ROLE, useAuth } from '../context/AuthContext.jsx';
 import { USE_TEMP_MOCKS } from '../services/apiClient.js';
 
@@ -18,6 +20,7 @@ export default function LoginPage() {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [generalError, setGeneralError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -93,16 +96,32 @@ export default function LoginPage() {
               <label className="field-label" htmlFor="login-password">
                 Contraseña
               </label>
-              <input
-                id="login-password"
-                type="password"
-                autoComplete="current-password"
-                className={fieldErrors.password ? 'input has-error' : 'input'}
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={submitting}
-              />
+              <div className="password-input-wrap">
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  className={fieldErrors.password ? 'input has-error' : 'input'}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={submitting}
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  aria-pressed={showPassword}
+                  disabled={submitting}
+                >
+                  {showPassword ? (
+                    <EyeOff size={16} strokeWidth={1.85} aria-hidden="true" />
+                  ) : (
+                    <Eye size={16} strokeWidth={1.85} aria-hidden="true" />
+                  )}
+                </button>
+              </div>
               {fieldErrors.password ? (
                 <span className="field-error">{fieldErrors.password}</span>
               ) : null}

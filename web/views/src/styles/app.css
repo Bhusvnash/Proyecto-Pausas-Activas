@@ -703,6 +703,51 @@ p {
   padding-left: 34px;
 }
 
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap .input {
+  padding-right: 38px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out-expo),
+    background-color var(--dur-fast) var(--ease-out-expo);
+}
+
+.password-toggle:hover:not(:disabled) {
+  color: var(--ink-primary);
+  background-color: var(--bg-subtle, rgba(0, 0, 0, 0.05));
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid var(--accent-solid, var(--ink-primary));
+  outline-offset: 1px;
+}
+
+.password-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* ==================== AVISOS Y ESTADOS (SIN BORDE LATERAL DE 1 LADO) ==================== */
 
 .notice {
